@@ -38,6 +38,7 @@ const {
   loadSession,
   leaveGameSession,
   loadViewedRound,
+  currentSession,
 } = await import('../game-store');
 
 beforeEach(() => {
@@ -100,16 +101,25 @@ describe('session persistence is failure-tolerant', () => {
     expect(loadSession()).toBeNull();
   });
 
-  it('expires a session older than 30 minutes', () => {
+  // Regression: a 30-minute TTL measured from join time used to delete the
+  // entry on the first reconnect after minute 30, so the blip skipped
+  // player:reconnect and the next bid failed with SESSION_NOT_FOUND. The
+  // server decides staleness now. The legacy `timestamp` field from older
+  // builds must still parse.
+  it('keeps a session saved long ago, including the legacy timestamp shape', () => {
     storage.setItem(
       'spades_session',
       JSON.stringify({
         roomId: 'ABC123',
         sessionToken: 'token-abc',
-        timestamp: Date.now() - 31 * 60 * 1000,
+        timestamp: Date.now() - 48 * 60 * 1000,
       })
     );
-    expect(loadSession()).toBeNull();
+    expect(loadSession()).toEqual({
+      roomId: 'ABC123',
+      sessionToken: 'token-abc',
+    });
+    expect(loadSession()).not.toBeNull();
   });
 
   it('does not throw when the store rejects the write', () => {
@@ -166,5 +176,34 @@ describe('revealCards', () => {
 
     expect(useGameStore.getState().cardsRevealed).toBe(true);
     expect(loadViewedRound('ABC123')).toBeNull();
+  });
+});
+
+describe('currentSession', () => {
+  it('prefers the saved session', () => {
+    saveSession('ABC123', 'token-saved');
+    useGameStore.getState().setSession('ABC123', 'token-store', 0);
+    expect(currentSession()?.sessionToken).toBe('token-saved');
+  });
+
+  // A socket blip keeps the store, so a missing storage entry must not be
+  // enough to skip player:reconnect and strand a seated player.
+  it("falls back to the store's identity when storage has none", () => {
+    useGameStore.getState().setSession('ABC123', 'token-store', 2);
+    expect(currentSession()).toEqual({
+      roomId: 'ABC123',
+      sessionToken: 'token-store',
+    });
+  });
+
+  it('returns null when neither source has a session', () => {
+    expect(currentSession()).toBeNull();
+  });
+
+  it('returns null after leaving the game', () => {
+    saveSession('ABC123', 'token-abc');
+    useGameStore.getState().setSession('ABC123', 'token-abc', 0);
+    leaveGameSession();
+    expect(currentSession()).toBeNull();
   });
 });

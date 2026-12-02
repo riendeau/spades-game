@@ -6,7 +6,7 @@ import type { Socket } from 'socket.io-client';
 import {
   bufferDebug,
   drainDebugBuffer,
-  loadSession,
+  currentSession,
 } from '../store/game-store';
 
 type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -22,7 +22,7 @@ export function emitDebug(
   reason?: string
 ): void {
   console.log(`[client-debug] ${event}${reason ? ` reason=${reason}` : ''}`);
-  const session = loadSession();
+  const session = currentSession();
   const payload = {
     event,
     reason,
@@ -39,7 +39,7 @@ export function emitDebug(
 // Flush any breadcrumbs buffered while disconnected. Call from the 'connect'
 // handler, after the live 'connect' breadcrumb is emitted.
 export function flushDebugBuffer(socket: TypedSocket): void {
-  const session = loadSession();
+  const session = currentSession();
   for (const entry of drainDebugBuffer()) {
     socket.emit('client:debug', {
       event: entry.event,
