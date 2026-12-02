@@ -119,44 +119,47 @@ const VIEWED_ROUND_KEY = 'spades_viewed_round';
 interface StoredSession {
   roomId: string;
   sessionToken: string;
-  timestamp: number;
 }
 
-// Sessions older than this are treated as gone; the server's own grace period
-// is much shorter, so a stale token would only fail a reconnect.
-const SESSION_TTL_MS = 30 * 60 * 1000;
-
+// No client-side expiry, on purpose. There used to be a 30-minute TTL measured
+// from when the session was *saved* — i.e. from joining the room, not from the
+// last activity — so any game longer than half an hour silently lost its
+// session: the first blip after minute 30 found the entry "expired", deleted
+// it, and skipped `player:reconnect`. The table kept rendering from the
+// in-memory store while the new socket had no session attached, and the next
+// bid failed with SESSION_NOT_FOUND. The server is the authority on whether a
+// token is still good (grace period, room deleted, seat replaced) and answers
+// every stale case with `reconnect:failed`, whose handler clears this entry.
 function parseStoredSession(value: unknown): StoredSession | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { roomId, sessionToken, timestamp } = value as Record<string, unknown>;
-  if (
-    typeof roomId !== 'string' ||
-    typeof sessionToken !== 'string' ||
-    typeof timestamp !== 'number'
-  ) {
+  const { roomId, sessionToken } = value as Record<string, unknown>;
+  if (typeof roomId !== 'string' || typeof sessionToken !== 'string') {
     return null;
   }
-  return { roomId, sessionToken, timestamp };
+  return { roomId, sessionToken };
 }
 
 export function saveSession(roomId: string, sessionToken: string) {
-  writeStorageJson(SESSION_KEY, {
-    roomId,
-    sessionToken,
-    timestamp: Date.now(),
-  });
+  writeStorageJson(SESSION_KEY, { roomId, sessionToken });
 }
 
-export function loadSession(): { roomId: string; sessionToken: string } | null {
-  const session = readStorageJson(SESSION_KEY, parseStoredSession);
-  if (!session) return null;
+export function loadSession(): StoredSession | null {
+  return readStorageJson(SESSION_KEY, parseStoredSession);
+}
 
-  if (Date.now() - session.timestamp > SESSION_TTL_MS) {
-    removeStorageItem(SESSION_KEY);
-    return null;
-  }
-
-  return { roomId: session.roomId, sessionToken: session.sessionToken };
+/**
+ * The session to reconnect with: the saved one, else the in-memory store's.
+ *
+ * sessionStorage is the only source that survives a reload, but it is
+ * best-effort (disabled storage, quota, a cleared entry). On a socket blip the
+ * store still holds the identity from `room:joined`, so falling back to it
+ * means a missing storage entry can't by itself strand a seated player.
+ */
+export function currentSession(): StoredSession | null {
+  const saved = loadSession();
+  if (saved) return saved;
+  const { roomId, sessionToken } = useGameStore.getState();
+  return roomId && sessionToken ? { roomId, sessionToken } : null;
 }
 
 export function clearSession() {

@@ -5,7 +5,7 @@ import { useSocket } from '../socket/socket-context';
 import {
   useGameStore,
   saveSession,
-  loadSession,
+  currentSession,
   clearSession,
   leaveGameSession,
   loadViewedRound,
@@ -152,11 +152,10 @@ export function useGame() {
         // (App.tsx gates the game render on roomId) despite the server having
         // reattached the seat. The token is whatever we just reconnected with:
         // the saved session on a reload, the store's copy on a socket blip.
-        const sessionToken =
-          loadSession()?.sessionToken ?? store.sessionToken ?? '';
+        const sessionToken = currentSession()?.sessionToken ?? '';
         setSession(roomId, sessionToken, position);
-        // Refresh the saved session's timestamp — it has just been proven valid
-        // by the server, so restart its 30-minute client-side expiry.
+        // Re-persist it: if the reconnect was driven by the store's copy because
+        // the storage entry was missing, this restores it for a later reload.
         saveSession(roomId, sessionToken);
         clearRestoringSession();
         setGameState(state);
@@ -264,7 +263,7 @@ export function useGame() {
     }, 10_000);
 
     const emitReconnect = () => {
-      const session = loadSession();
+      const session = currentSession();
       if (session) {
         // Re-assert the See Cards decision. The server ignores it unless it
         // names the round actually in progress, and only ever uses it to set
