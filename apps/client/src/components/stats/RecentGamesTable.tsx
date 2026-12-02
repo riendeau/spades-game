@@ -1,4 +1,5 @@
-import React from 'react';
+import type React from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { RecentGame } from '../../hooks/use-stats';
 
 function formatGameTime(iso: string): string {
@@ -87,21 +88,80 @@ function RecentGameRow({
 }
 
 /**
+ * Caps `scroller`'s height at the header plus the first `visibleRows` body
+ * rows, so the rest scroll. Measured rather than hard-coded because names can
+ * wrap onto a second line on narrow screens; re-measured on resize for the
+ * same reason. Returns `undefined` (no cap) when everything already fits.
+ */
+function useVisibleRowsHeight(
+  scrollerRef: React.RefObject<HTMLDivElement | null>,
+  visibleRows: number | undefined,
+  rowCount: number
+): number | undefined {
+  const [height, setHeight] = useState<number | undefined>(undefined);
+  const needsCap = visibleRows !== undefined && rowCount > visibleRows;
+
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!needsCap || !scroller) {
+      setHeight(undefined);
+      return;
+    }
+    const measure = () => {
+      const lastVisible = scroller.querySelectorAll('tbody tr')[
+        visibleRows - 1
+      ] as HTMLElement | undefined;
+      if (!lastVisible) return;
+      // Relative to the scroller's content box, independent of scroll offset.
+      const top = scroller.getBoundingClientRect().top - scroller.scrollTop;
+      setHeight(Math.ceil(lastVisible.getBoundingClientRect().bottom - top));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [scrollerRef, needsCap, visibleRows, rowCount]);
+
+  return needsCap ? height : undefined;
+}
+
+/**
  * "Recent Games" card — the table shown on the stats page and, limited to the
- * last few games, under the waiting room's seat selection.
+ * last few games, under the waiting room's seat selection. With
+ * `visibleRows`, the card stays that many rows tall and the remaining games
+ * scroll beneath a sticky header.
  */
 export function RecentGamesTable({
   games,
   compact = false,
+  visibleRows,
   style,
 }: {
   games: RecentGame[];
   compact?: boolean;
+  visibleRows?: number;
   style?: React.CSSProperties;
 }) {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const maxHeight = useVisibleRowsHeight(
+    scrollerRef,
+    visibleRows,
+    games.length
+  );
+
   if (games.length === 0) return null;
 
   const edgePadding = compact ? '12px' : '20px';
+  // Sticky cells need their own opaque background, or scrolled rows show
+  // through; the shadow stands in for the border collapse drops when stuck.
+  const headerCell: React.CSSProperties = {
+    position: 'sticky',
+    top: 0,
+    backgroundColor: '#f9fafb',
+    boxShadow: 'inset 0 -1px 0 #e5e7eb',
+    color: '#6b7280',
+    fontWeight: 500,
+  };
 
   return (
     <div
@@ -130,63 +190,67 @@ export function RecentGamesTable({
           Recent Games
         </h2>
       </div>
-      <table
+      <div
+        ref={scrollerRef}
         style={{
-          width: '100%',
-          borderCollapse: 'collapse',
-          fontSize: compact ? '13px' : '14px',
+          maxHeight,
+          overflowY: maxHeight === undefined ? undefined : 'auto',
         }}
       >
-        <thead>
-          <tr style={{ backgroundColor: '#f9fafb' }}>
-            <th
-              style={{
-                textAlign: 'left',
-                padding: `10px ${edgePadding}`,
-                color: '#6b7280',
-                fontWeight: 500,
-              }}
-            >
-              Date
-            </th>
-            <th
-              style={{
-                textAlign: 'left',
-                padding: '10px 12px',
-                color: '#6b7280',
-                fontWeight: 500,
-              }}
-            >
-              Partner
-            </th>
-            <th
-              style={{
-                textAlign: 'left',
-                padding: '10px 12px',
-                color: '#6b7280',
-                fontWeight: 500,
-              }}
-            >
-              Opponents
-            </th>
-            <th
-              style={{
-                textAlign: 'right',
-                padding: `10px ${edgePadding}`,
-                color: '#6b7280',
-                fontWeight: 500,
-              }}
-            >
-              Result
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {games.map((game, i) => (
-            <RecentGameRow key={i} game={game} edgePadding={edgePadding} />
-          ))}
-        </tbody>
-      </table>
+        <table
+          style={{
+            width: '100%',
+            borderCollapse: 'collapse',
+            fontSize: compact ? '13px' : '14px',
+          }}
+        >
+          <thead>
+            <tr>
+              <th
+                style={{
+                  textAlign: 'left',
+                  padding: `10px ${edgePadding}`,
+                  ...headerCell,
+                }}
+              >
+                Date
+              </th>
+              <th
+                style={{
+                  textAlign: 'left',
+                  padding: '10px 12px',
+                  ...headerCell,
+                }}
+              >
+                Partner
+              </th>
+              <th
+                style={{
+                  textAlign: 'left',
+                  padding: '10px 12px',
+                  ...headerCell,
+                }}
+              >
+                Opponents
+              </th>
+              <th
+                style={{
+                  textAlign: 'right',
+                  padding: `10px ${edgePadding}`,
+                  ...headerCell,
+                }}
+              >
+                Result
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {games.map((game, i) => (
+              <RecentGameRow key={i} game={game} edgePadding={edgePadding} />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
