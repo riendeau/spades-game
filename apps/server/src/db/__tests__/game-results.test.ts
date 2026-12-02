@@ -303,9 +303,11 @@ describe('game-results', () => {
       });
     });
 
-    it('should limit recent games to 5', async () => {
-      const rows = Array.from({ length: 8 }, (_, i) => ({
-        completed_at: `2026-03-${15 - i}`,
+    it('should limit recent games to 50', async () => {
+      const rows = Array.from({ length: 60 }, (_, i) => ({
+        completed_at: new Date(
+          Date.UTC(2026, 2, 1) - i * 3600_000
+        ).toISOString(),
         won: i % 2 === 0,
         my_score: 500,
         opponent_score: 400,
@@ -323,8 +325,8 @@ describe('game-results', () => {
       });
 
       const stats = await getPlayerStats('user-a');
-      expect(stats.recentGames).toHaveLength(5);
-      expect(stats.totalGames).toBe(8);
+      expect(stats.recentGames).toHaveLength(50);
+      expect(stats.totalGames).toBe(60);
     });
 
     it('should use "Unknown" for unresolved player names', async () => {

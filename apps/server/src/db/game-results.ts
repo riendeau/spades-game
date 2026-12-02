@@ -161,6 +161,30 @@ const DEV_SAMPLE_STATS: PlayerStats = {
       partner: 'Diana',
       opponents: ['Alice', 'Bob'],
     },
+    {
+      completedAt: hoursAgo(220),
+      won: true,
+      myScore: 505,
+      opponentScore: 410,
+      partner: 'Alice',
+      opponents: ['Bob', 'Diana'],
+    },
+    {
+      completedAt: hoursAgo(300),
+      won: false,
+      myScore: 350,
+      opponentScore: 500,
+      partner: 'Bob',
+      opponents: ['Charlie', 'Diana'],
+    },
+    {
+      completedAt: hoursAgo(410),
+      won: true,
+      myScore: 520,
+      opponentScore: 470,
+      partner: 'Charlie',
+      opponents: ['Alice', 'Diana'],
+    },
   ],
   partners: [
     { displayName: 'Alice', gamesPlayed: 10, wins: 7, losses: 3 },
@@ -170,6 +194,13 @@ const DEV_SAMPLE_STATS: PlayerStats = {
   ],
 };
 
+/**
+ * How many of the player's most recent games `/api/stats` returns. The stats
+ * page shows five at a time and scrolls the rest; the waiting room slices its
+ * own smaller count client-side.
+ */
+const RECENT_GAMES_LIMIT = 50;
+
 export async function getPlayerStats(userId: string): Promise<PlayerStats> {
   if (!process.env.DATABASE_URL) {
     return process.env.NODE_ENV === 'production'
@@ -178,7 +209,7 @@ export async function getPlayerStats(userId: string): Promise<PlayerStats> {
   }
 
   // Single query: fetch all games with scores, partner, and opponent IDs.
-  // Ordered by completed_at DESC so the first 5 rows are the recent games.
+  // Ordered by completed_at DESC so the leading rows are the recent games.
   const result = await pool.query<{
     completed_at: string;
     won: boolean;
@@ -253,12 +284,12 @@ export async function getPlayerStats(userId: string): Promise<PlayerStats> {
   }
 
   // Collect all unique user IDs we need to resolve names for.
-  // Opponent IDs only matter for the 5 most recent games.
+  // Opponent IDs only matter for the recent games.
   const allUserIds = new Set<string>();
   for (const row of result.rows) {
     if (row.partner_id) allUserIds.add(row.partner_id);
   }
-  const recentRows = result.rows.slice(0, 5);
+  const recentRows = result.rows.slice(0, RECENT_GAMES_LIMIT);
   for (const row of recentRows) {
     if (row.opponent1_id) allUserIds.add(row.opponent1_id);
     if (row.opponent2_id) allUserIds.add(row.opponent2_id);
@@ -289,7 +320,7 @@ export async function getPlayerStats(userId: string): Promise<PlayerStats> {
   }
   partners.sort((a, b) => b.gamesPlayed - a.gamesPlayed);
 
-  // Build recent games from the first 5 rows
+  // Build recent games from the leading rows
   const recentGames: RecentGame[] = recentRows.map((row) => ({
     completedAt: row.completed_at,
     won: row.won,

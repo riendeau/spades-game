@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { BidStats, NilStats } from '../../hooks/use-stats';
 import { useStats } from '../../hooks/use-stats';
@@ -134,6 +135,7 @@ export function StatsPage() {
             {/* Recent games */}
             <RecentGamesTable
               games={stats.recentGames}
+              visibleRows={5}
               style={{ marginBottom: '16px' }}
             />
 
