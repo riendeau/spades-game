@@ -58,6 +58,7 @@ export function GameTable({
 }: GameTableProps) {
   const [showScoreChart, setShowScoreChart] = useState(false);
   const [isCollecting, setIsCollecting] = useState(false);
+  const [reviewingLastTrick, setReviewingLastTrick] = useState(false);
   const isMobile = useIsMobile();
   const isMyTurn = gameState.currentPlayerPosition === myPosition;
   const isBidding = gameState.phase === 'bidding';
@@ -92,6 +93,11 @@ export function GameTable({
     };
   }, [idleTimerActive, gameState.turnStartedAt]);
 
+  // Reviewable once a trick has been swept: not while one is still held on
+  // the table (it's visible anyway) and not outside the playing phase.
+  const canReviewLastTrick =
+    isPlaying && !isCollecting && gameState.currentRound?.lastTrick != null;
+
   const myPlayer = gameState.players.find((p) => p.position === myPosition);
   const myPlayerId = myPlayer?.id;
 
@@ -125,44 +131,99 @@ export function GameTable({
       >
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
           <ScoreBoard gameState={gameState} compact={isMobile} />
-          <button
-            onClick={() => setShowScoreChart(true)}
-            disabled={scoreHistory.length <= 1}
-            title="Score Progression"
-            style={{
-              background: 'rgba(255,255,255,0.95)',
-              border: 'none',
-              borderRadius: '8px',
-              padding: isMobile ? '4px 6px' : '6px 8px',
-              cursor: scoreHistory.length > 1 ? 'pointer' : 'default',
-              opacity: scoreHistory.length > 1 ? 1 : 0.4,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <svg
-              width={isMobile ? 16 : 20}
-              height={isMobile ? 16 : 20}
-              viewBox="0 0 20 20"
-              fill="none"
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <button
+              onClick={() => setShowScoreChart(true)}
+              disabled={scoreHistory.length <= 1}
+              title="Score Progression"
+              style={{
+                background: 'rgba(255,255,255,0.95)',
+                border: 'none',
+                borderRadius: '8px',
+                padding: isMobile ? '4px 6px' : '6px 8px',
+                cursor: scoreHistory.length > 1 ? 'pointer' : 'default',
+                opacity: scoreHistory.length > 1 ? 1 : 0.4,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
             >
-              <path
-                d="M3 15L7 9L11 12L17 5"
-                stroke={TEAM_COLORS.team1}
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M3 15L8 11L12 14L17 8"
-                stroke={TEAM_COLORS.team2}
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
+              <svg
+                width={isMobile ? 16 : 20}
+                height={isMobile ? 16 : 20}
+                viewBox="0 0 20 20"
+                fill="none"
+              >
+                <path
+                  d="M3 15L7 9L11 12L17 5"
+                  stroke={TEAM_COLORS.team1}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M3 15L8 11L12 14L17 8"
+                  stroke={TEAM_COLORS.team2}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              data-testid="last-trick-toggle"
+              onClick={() => setReviewingLastTrick((r) => !r)}
+              disabled={!canReviewLastTrick}
+              aria-pressed={reviewingLastTrick && canReviewLastTrick}
+              aria-label="Last trick"
+              title="Last Trick"
+              style={{
+                background:
+                  reviewingLastTrick && canReviewLastTrick
+                    ? '#fde68a'
+                    : 'rgba(255,255,255,0.95)',
+                border: 'none',
+                borderRadius: '8px',
+                padding: isMobile ? '4px 6px' : '6px 8px',
+                cursor: canReviewLastTrick ? 'pointer' : 'default',
+                opacity: canReviewLastTrick ? 1 : 0.4,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {/* A card with a counter-clockwise "go back" arrow */}
+              <svg
+                width={isMobile ? 16 : 20}
+                height={isMobile ? 16 : 20}
+                viewBox="0 0 20 20"
+                fill="none"
+              >
+                <rect
+                  x="8.5"
+                  y="2.5"
+                  width="9"
+                  height="13"
+                  rx="1.5"
+                  stroke="#1f2937"
+                  strokeWidth="1.6"
+                />
+                <path
+                  d="M8 17.5A5.5 5.5 0 0 1 2.5 12V9.5"
+                  stroke={TEAM_COLORS.team1}
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M0.5 11.5L2.5 9.5L4.5 11.5"
+                  stroke={TEAM_COLORS.team1}
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
         </div>
         <div
           style={{
@@ -269,6 +330,8 @@ export function GameTable({
                 myPosition={myPosition}
                 compact={isMobile}
                 onCollectingChange={setIsCollecting}
+                reviewing={reviewingLastTrick && canReviewLastTrick}
+                onReviewingChange={setReviewingLastTrick}
               />
             )}
           </div>

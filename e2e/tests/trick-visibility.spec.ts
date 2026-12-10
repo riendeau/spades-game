@@ -167,14 +167,15 @@ test.describe('trick card visibility after completion', () => {
     const page = players[0];
     const toggle = page.getByTestId('last-trick-toggle');
     // Nothing to review before the first trick completes
-    await expect(toggle).toHaveCount(0);
+    await expect(toggle).toBeDisabled();
 
     await completeTrick(players);
 
-    // Hidden while the completed trick is still held on the table
+    // Disabled while the completed trick is still held on the table
     await expect(page.locator('[data-testid="trick-card"]')).toHaveCount(0, {
       timeout: 5_000,
     });
+    await expect(toggle).toBeEnabled();
     await toggle.click();
     await expect(page.getByTestId('last-trick-card')).toHaveCount(4);
     await expect(page.getByTestId('last-trick-winner')).toContainText('Won by');

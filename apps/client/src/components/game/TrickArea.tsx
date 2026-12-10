@@ -249,6 +249,14 @@ interface TrickAreaProps {
   compact?: boolean;
   /** True while a completed trick is held or being swept (hand is locked). */
   onCollectingChange?: (collecting: boolean) => void;
+  /**
+   * Show the last completed trick instead of the live one. Owned by the
+   * parent (the toggle lives in GameTable's top bar); this component asks
+   * to close it via onReviewingChange(false) when a hold starts, a live card
+   * arrives, or TRICK_REVIEW_MS passes.
+   */
+  reviewing?: boolean;
+  onReviewingChange?: (reviewing: boolean) => void;
 }
 
 export function TrickArea({
@@ -256,6 +264,8 @@ export function TrickArea({
   myPosition,
   compact = false,
   onCollectingChange,
+  reviewing = false,
+  onReviewingChange,
 }: TrickAreaProps) {
   const { socket } = useSocket();
   const round = gameState.currentRound;
@@ -272,7 +282,6 @@ export function TrickArea({
   const [collecting, setCollecting] = React.useState<CompletedTrick | null>(
     null
   );
-  const [reviewing, setReviewing] = React.useState(false);
 
   // Random rotations and sluff metadata for each displayed play. Stored as
   // state (not refs) so render can read them without violating
@@ -291,13 +300,11 @@ export function TrickArea({
   const holdTimerRef = React.useRef<ReturnType<typeof setTimeout>>(undefined);
   const collectTimerRef =
     React.useRef<ReturnType<typeof setTimeout>>(undefined);
-  const reviewTimerRef = React.useRef<ReturnType<typeof setTimeout>>(undefined);
 
   React.useEffect(() => {
     return () => {
       clearTimeout(holdTimerRef.current);
       clearTimeout(collectTimerRef.current);
-      clearTimeout(reviewTimerRef.current);
       onCollectingChange?.(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -333,9 +340,8 @@ export function TrickArea({
     };
     clearTimeout(holdTimerRef.current);
     clearTimeout(collectTimerRef.current);
-    clearTimeout(reviewTimerRef.current);
     holdStartedAtRef.current = Date.now();
-    setReviewing(false);
+    onReviewingChange?.(false);
     setCollecting(null);
     setHeld(snapshot);
     holdTimerRef.current = setTimeout(() => {
@@ -365,36 +371,35 @@ export function TrickArea({
   }, [gameState.phase, socket]);
 
   // A new card in the live trick ends a sweep early (so the lead shows
-  // promptly) and closes the last-trick review (so it never hides a play).
-  // Done as a state adjustment during render rather than in an effect. A
-  // timer left pending by this is harmless: it only clears state that is
-  // already cleared, and both start paths clear their own timer first.
+  // promptly). Done as a state adjustment during render rather than in an
+  // effect. A collect timer left pending by this is harmless: it only clears
+  // state that is already cleared, and a new hold clears it first.
   const liveSig = `${liveKey}#${livePlays.length}`;
   const [prevLiveSig, setPrevLiveSig] = React.useState(liveSig);
   if (liveSig !== prevLiveSig) {
     setPrevLiveSig(liveSig);
-    if (livePlays.length > 0) {
-      if (collecting && liveKey !== collecting.key) setCollecting(null);
-      setReviewing(false);
+    if (livePlays.length > 0 && collecting && liveKey !== collecting.key) {
+      setCollecting(null);
     }
   }
 
-  const canReview =
-    lastTrick !== null && !busy && gameState.phase === 'playing';
-  const showReview = reviewing && canReview;
+  // A new live card also closes the last-trick review, so it never hides a
+  // play. The parent owns that state, so this is an effect, not a render-
+  // phase update (React forbids updating another component during render).
+  React.useEffect(() => {
+    if (livePlays.length > 0) onReviewingChange?.(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- react to new plays only
+  }, [liveSig]);
 
-  const toggleReview = () => {
-    clearTimeout(reviewTimerRef.current);
-    if (reviewing) {
-      setReviewing(false);
-      return;
-    }
-    setReviewing(true);
-    reviewTimerRef.current = setTimeout(
-      () => setReviewing(false),
-      TRICK_REVIEW_MS
-    );
-  };
+  React.useEffect(() => {
+    if (!reviewing) return;
+    const timer = setTimeout(() => onReviewingChange?.(false), TRICK_REVIEW_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reviewing]);
+
+  const showReview =
+    reviewing && lastTrick !== null && !busy && gameState.phase === 'playing';
 
   // What the table shows, in priority order.
   let shown: ShownTrick | null = null;
@@ -563,26 +568,6 @@ export function TrickArea({
             borderRadius: '12px',
           }}
         />
-      )}
-      {canReview && (
-        <button
-          type="button"
-          data-testid="last-trick-toggle"
-          aria-pressed={showReview}
-          onClick={toggleReview}
-          style={{
-            ...cornerStyle,
-            left: 0,
-            cursor: 'pointer',
-            color: '#f9fafb',
-            background: showReview
-              ? 'rgba(255,255,255,0.25)'
-              : 'rgba(0,0,0,0.3)',
-            border: '1px solid rgba(255,255,255,0.35)',
-          }}
-        >
-          {showReview ? 'Hide' : 'Last trick'}
-        </button>
       )}
       {reviewWinner && (
         // Two lines so the name gets the corner's full width; the gold ring
