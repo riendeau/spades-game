@@ -528,21 +528,6 @@ export function TrickArea({
   const collectWinnerRelPos = collectWinner
     ? getRelativePosition(collectWinner.position)
     : null;
-  const reviewWinner =
-    showReview && lastTrick
-      ? gameState.players.find((p) => p.id === lastTrick.winner)
-      : undefined;
-
-  const cornerStyle: React.CSSProperties = {
-    position: 'absolute',
-    top: 0,
-    zIndex: 10,
-    fontSize: compact ? '10px' : '12px',
-    lineHeight: 1.2,
-    borderRadius: '6px',
-    padding: compact ? '3px 6px' : '4px 8px',
-  };
-
   return (
     <div
       data-testid="trick-area"
@@ -569,34 +554,6 @@ export function TrickArea({
           }}
         />
       )}
-      {reviewWinner && (
-        // Two lines so the name gets the corner's full width; the gold ring
-        // on the winning card carries the same information if it truncates.
-        <div
-          data-testid="last-trick-winner"
-          title={`Won by ${reviewWinner.nickname}`}
-          style={{
-            ...cornerStyle,
-            right: 0,
-            maxWidth: compact ? '62px' : '100px',
-            textAlign: 'right',
-            color: '#fde68a',
-            background: 'rgba(0,0,0,0.45)',
-          }}
-        >
-          <div style={{ fontSize: '0.8em', opacity: 0.8 }}>Won by</div>
-          <div
-            style={{
-              fontWeight: 600,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {reviewWinner.nickname}
-          </div>
-        </div>
-      )}
       {shown.plays.map((play, playIndex) => {
         const player = gameState.players.find((p) => p.id === play.playerId);
         if (!player) return null;
@@ -612,6 +569,7 @@ export function TrickArea({
             <div
               key={key}
               data-testid="last-trick-card"
+              data-winner={isWinner || undefined}
               style={{
                 position: 'absolute',
                 ...getPositionStyle(relPos),

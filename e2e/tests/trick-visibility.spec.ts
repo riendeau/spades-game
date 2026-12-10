@@ -178,7 +178,10 @@ test.describe('trick card visibility after completion', () => {
     await expect(toggle).toBeEnabled();
     await toggle.click();
     await expect(page.getByTestId('last-trick-card')).toHaveCount(4);
-    await expect(page.getByTestId('last-trick-winner')).toContainText('Won by');
+    // The winner is shown by the gold ring on exactly one card
+    await expect(
+      page.locator('[data-testid="last-trick-card"][data-winner]')
+    ).toHaveCount(1);
 
     await toggle.click();
     await expect(page.getByTestId('last-trick-card')).toHaveCount(0);
