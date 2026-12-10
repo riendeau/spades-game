@@ -31,7 +31,84 @@ function bidAll(game: GameInstance, bid = 3): void {
   }
 }
 
+// Play one card for whoever's turn it is, following suit when possible.
+function playOne(game: GameInstance): void {
+  const state = game.getState();
+  const player = state.players.find(
+    (p) => p.position === state.currentPlayerPosition
+  )!;
+  const hand = game.getPlayerHand(player.id);
+  const leadSuit = state.currentRound!.currentTrick.leadSuit;
+  const card: Card = leadSuit
+    ? (hand.find((c) => c.suit === leadSuit) ?? hand[0])
+    : (hand.find((c) => c.suit !== 'spades') ?? hand[0]);
+  const result = game.playCard(player.id, card);
+  if (!result.valid) throw new Error(`playCard failed: ${result.error}`);
+}
+
 describe('GameInstance', () => {
+  describe('toClientState lastTrick', () => {
+    it('is null before any trick completes', () => {
+      const game = createFourPlayerGame();
+      startAndDeal(game);
+      bidAll(game);
+      expect(game.toClientState().currentRound!.lastTrick).toBeNull();
+      for (let i = 0; i < 3; i++) playOne(game);
+      expect(game.toClientState().currentRound!.lastTrick).toBeNull();
+    });
+
+    it('exposes the trick on the table during trick-end, then the collected trick', () => {
+      const game = createFourPlayerGame();
+      startAndDeal(game);
+      bidAll(game);
+      for (let i = 0; i < 4; i++) playOne(game);
+
+      const atTrickEnd = game.toClientState();
+      expect(atTrickEnd.phase).toBe('trick-end');
+      const onTable = atTrickEnd.currentRound!.lastTrick!;
+      expect(onTable.trickNumber).toBe(1);
+      expect(onTable.plays).toHaveLength(4);
+      expect(onTable.plays).toEqual(
+        atTrickEnd.currentRound!.currentTrick.plays
+      );
+      expect(onTable.winner).toBe(
+        game.getState().currentRound!.currentTrick.winner
+      );
+
+      game.collectTrick();
+
+      // The update that clears the table must still carry all four cards —
+      // a client that never rendered the trick-end update relies on this.
+      const afterCollect = game.toClientState();
+      expect(afterCollect.currentRound!.currentTrick.plays).toHaveLength(0);
+      expect(afterCollect.currentRound!.lastTrick).toEqual(onTable);
+
+      // It stays the last trick while the next one is in progress
+      playOne(game);
+      expect(game.toClientState().currentRound!.lastTrick).toEqual(onTable);
+    });
+
+    it('numbers tricks sequentially and resets with the next round', () => {
+      const game = createFourPlayerGame();
+      startAndDeal(game);
+      bidAll(game);
+      for (let trick = 1; trick <= 13; trick++) {
+        for (let i = 0; i < 4; i++) playOne(game);
+        expect(game.toClientState().currentRound!.lastTrick!.trickNumber).toBe(
+          trick
+        );
+        game.collectTrick();
+      }
+      expect(game.getState().phase).toBe('round-end');
+      expect(game.toClientState().currentRound!.lastTrick!.trickNumber).toBe(
+        13
+      );
+
+      game.startNextRound();
+      expect(game.toClientState().currentRound!.lastTrick).toBeNull();
+    });
+  });
+
   describe('hand tracking', () => {
     it('should populate playerHands after dealing', () => {
       const game = createFourPlayerGame();

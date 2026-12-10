@@ -92,6 +92,7 @@ function makeGameState(
       },
       tricksWon: overrides.tricksWon ?? {},
       spadesBroken: false,
+      lastTrick: null,
     },
     dealerPosition: 3 as const,
     currentPlayerPosition: 0 as const,

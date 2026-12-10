@@ -4,9 +4,18 @@ import type {
   Position,
 } from '@spades/shared';
 import React from 'react';
-import { useGameStore } from '../../store/game-store';
+import { emitDebug } from '../../socket/debug';
+import { useSocket } from '../../socket/socket-context';
 import { Card, CARD_WIDTH, CARD_HEIGHT } from '../ui/Card';
 import { detectSluff, type SluffInfo } from './sluff-detection';
+import {
+  lastTrickKey,
+  liveTrickKey,
+  shouldHoldTrick,
+  TRICK_COLLECT_MS,
+  TRICK_HOLD_MS,
+  TRICK_REVIEW_MS,
+} from './trick-display-logic';
 
 const slideKeyframes = `
 @keyframes slide-from-south {
@@ -213,17 +222,32 @@ const getSluffCollectOffset = (
   return { x, y, rot };
 };
 
-interface CollectingState {
+interface ShownTrick {
+  key: string;
   plays: { playerId: string; card: CardType }[];
-  rotations: Map<string, { start: number; end: number }>;
-  sluffs: Map<string, SluffInfo>;
-  winnerRelPos: Position;
+  leadSuit: CardType['suit'] | null;
 }
+
+interface CompletedTrick extends ShownTrick {
+  winner: string;
+}
+
+interface Rotation {
+  start: number;
+  end: number;
+}
+
+// Rotations/sluffs are keyed per trick, not just per player, so the next
+// trick's lead never inherits the previous trick's spin or sluff placement.
+const playKey = (trick: string, playerId: string): string =>
+  `${trick}/${playerId}`;
+const trickOfPlayKey = (key: string): string => key.slice(0, key.indexOf('/'));
 
 interface TrickAreaProps {
   gameState: ClientGameState;
   myPosition: Position;
   compact?: boolean;
+  /** True while a completed trick is held or being swept (hand is locked). */
   onCollectingChange?: (collecting: boolean) => void;
 }
 
@@ -233,114 +257,219 @@ export function TrickArea({
   compact = false,
   onCollectingChange,
 }: TrickAreaProps) {
-  const trick = gameState.currentRound?.currentTrick;
-  const plays = trick?.plays ?? [];
-  const lastTrickWinner = useGameStore((s) => s.lastTrickWinner);
+  const { socket } = useSocket();
+  const round = gameState.currentRound;
+  const lastTrick = round?.lastTrick ?? null;
+  const lastKey = lastTrickKey(gameState);
+  const liveKey = liveTrickKey(gameState);
+  const livePlays = round?.currentTrick.plays ?? [];
 
-  // Random rotations and sluff metadata for each play. Stored as state (not
-  // refs) so render can read them without violating react-hooks/refs, and so
-  // updates propagate via normal setState instead of a forced rerender.
-  const [rotations, setRotations] = React.useState<
-    Map<string, { start: number; end: number }>
-  >(() => new Map());
+  // A completed trick held on screen for TRICK_HOLD_MS from when this client
+  // learned of it, then swept to the winner for TRICK_COLLECT_MS. While
+  // either is set, the live trick is not shown — a next lead that arrives
+  // early (a lagging client receives it right behind the collect) waits.
+  const [held, setHeld] = React.useState<CompletedTrick | null>(null);
+  const [collecting, setCollecting] = React.useState<CompletedTrick | null>(
+    null
+  );
+  const [reviewing, setReviewing] = React.useState(false);
+
+  // Random rotations and sluff metadata for each displayed play. Stored as
+  // state (not refs) so render can read them without violating
+  // react-hooks/refs, and so updates propagate via normal setState.
+  const [rotations, setRotations] = React.useState<Map<string, Rotation>>(
+    () => new Map()
+  );
   const [sluffInfo, setSluffInfo] = React.useState<Map<string, SluffInfo>>(
     () => new Map()
   );
 
-  // Collection animation state
-  const [collecting, setCollecting] = React.useState<CollectingState | null>(
-    null
-  );
-  const prevPlaysRef = React.useRef(plays);
-  const collectTimerRef = React.useRef<
-    ReturnType<typeof setTimeout> | undefined
-  >(undefined);
+  // undefined = not yet observed (first render after mount / reload)
+  const seenKeyRef = React.useRef<string | null | undefined>(undefined);
+  const holdStartedAtRef = React.useRef<number | null>(null);
+  const prevPhaseRef = React.useRef(gameState.phase);
+  const holdTimerRef = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  const collectTimerRef =
+    React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  const reviewTimerRef = React.useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // Clean up collection timer on unmount
   React.useEffect(() => {
     return () => {
+      clearTimeout(holdTimerRef.current);
       clearTimeout(collectTimerRef.current);
+      clearTimeout(reviewTimerRef.current);
       onCollectingChange?.(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Collection detection — declared BEFORE rotation-generation effect
-  // so it can snapshot rotations before they're cleared.
-  // Timer is managed via ref (not effect cleanup) so that a plays.length
-  // change during the animation doesn't cancel the setCollecting(null) call.
-  React.useLayoutEffect(() => {
-    const prevPlays = prevPlaysRef.current;
-    prevPlaysRef.current = plays;
-
-    // Detect transition from non-empty → empty plays with a known winner
-    if (prevPlays.length > 0 && plays.length === 0 && lastTrickWinner) {
-      const winnerPlayer = gameState.players.find(
-        (p) => p.id === lastTrickWinner
-      );
-      if (winnerPlayer) {
-        const winnerRelPos = ((winnerPlayer.position - myPosition + 4) %
-          4) as Position;
-        setCollecting({
-          plays: prevPlays.map((p) => ({ playerId: p.playerId, card: p.card })),
-          rotations: new Map(rotations),
-          sluffs: new Map(sluffInfo),
-          winnerRelPos,
-        });
-        onCollectingChange?.(true);
-        clearTimeout(collectTimerRef.current);
-        collectTimerRef.current = setTimeout(() => {
-          setCollecting(null);
-          onCollectingChange?.(false);
-        }, 400);
-      }
-    } else if (plays.length > 0) {
-      // New trick cards arrived while collection animation was in progress —
-      // clear it immediately so the new cards are visible.
-      clearTimeout(collectTimerRef.current);
-      setCollecting(null);
-      onCollectingChange?.(false);
-    }
+  const busy = held !== null || collecting !== null;
+  React.useEffect(() => {
+    onCollectingChange?.(busy);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plays.length, lastTrickWinner]);
+  }, [busy]);
 
-  // Rotation generation effect (also detects sluffs for new plays).
-  // Builds a new Map when anything changes and commits via setState — the
-  // conditional commit keeps this from triggering set-state-in-effect as a
-  // forced-rerender antipattern.
+  // Start a hold whenever a new completed trick appears. This keys on the
+  // server-provided lastTrick, not on observing the live trick reach four
+  // cards, so it fires even when the all-four-cards update was never
+  // rendered (both updates arriving in one task get batched by React).
   React.useLayoutEffect(() => {
-    const currentIds = new Set(plays.map((p) => p.playerId));
+    const prevKey = seenKeyRef.current;
+    seenKeyRef.current = lastKey;
+    if (!lastTrick || !lastKey) return;
+    if (!shouldHoldTrick(prevKey, lastKey, gameState.phase)) return;
+
+    if (gameState.phase !== 'trick-end') {
+      // The all-four-cards state was never committed on this client — the
+      // exact signature of the "4th card never appeared" report.
+      if (socket) emitDebug(socket, 'trick-end-skipped', lastKey);
+    }
+
+    const snapshot: CompletedTrick = {
+      key: lastKey,
+      plays: lastTrick.plays,
+      leadSuit: lastTrick.leadSuit,
+      winner: lastTrick.winner,
+    };
+    clearTimeout(holdTimerRef.current);
+    clearTimeout(collectTimerRef.current);
+    clearTimeout(reviewTimerRef.current);
+    holdStartedAtRef.current = Date.now();
+    setReviewing(false);
+    setCollecting(null);
+    setHeld(snapshot);
+    holdTimerRef.current = setTimeout(() => {
+      setHeld(null);
+      setCollecting(snapshot);
+      collectTimerRef.current = setTimeout(
+        () => setCollecting(null),
+        TRICK_COLLECT_MS
+      );
+    }, TRICK_HOLD_MS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on trick identity
+  }, [lastKey]);
+
+  // Diagnostic: the server keeps a trick on the table for 1500ms. If this
+  // client saw trick-end end much sooner than that, its updates are arriving
+  // bunched up — the lag the hold above compensates for.
+  React.useEffect(() => {
+    const prev = prevPhaseRef.current;
+    prevPhaseRef.current = gameState.phase;
+    if (prev !== 'trick-end' || gameState.phase === 'trick-end') return;
+    const startedAt = holdStartedAtRef.current;
+    if (startedAt === null) return;
+    const elapsed = Date.now() - startedAt;
+    if (elapsed < TRICK_HOLD_MS / 2) {
+      if (socket) emitDebug(socket, 'trick-end-compressed', `${elapsed}ms`);
+    }
+  }, [gameState.phase, socket]);
+
+  // A new card in the live trick ends a sweep early (so the lead shows
+  // promptly) and closes the last-trick review (so it never hides a play).
+  // Done as a state adjustment during render rather than in an effect. A
+  // timer left pending by this is harmless: it only clears state that is
+  // already cleared, and both start paths clear their own timer first.
+  const liveSig = `${liveKey}#${livePlays.length}`;
+  const [prevLiveSig, setPrevLiveSig] = React.useState(liveSig);
+  if (liveSig !== prevLiveSig) {
+    setPrevLiveSig(liveSig);
+    if (livePlays.length > 0) {
+      if (collecting && liveKey !== collecting.key) setCollecting(null);
+      setReviewing(false);
+    }
+  }
+
+  const canReview =
+    lastTrick !== null && !busy && gameState.phase === 'playing';
+  const showReview = reviewing && canReview;
+
+  const toggleReview = () => {
+    clearTimeout(reviewTimerRef.current);
+    if (reviewing) {
+      setReviewing(false);
+      return;
+    }
+    setReviewing(true);
+    reviewTimerRef.current = setTimeout(
+      () => setReviewing(false),
+      TRICK_REVIEW_MS
+    );
+  };
+
+  // What the table shows, in priority order.
+  let shown: ShownTrick | null = null;
+  if (showReview && lastTrick && lastKey) {
+    shown = {
+      key: lastKey,
+      plays: lastTrick.plays,
+      leadSuit: lastTrick.leadSuit,
+    };
+  } else if (held) {
+    shown = held;
+  } else if (collecting) {
+    shown = collecting;
+  } else if (round && liveKey) {
+    shown = {
+      key: liveKey,
+      plays: livePlays,
+      leadSuit: round.currentTrick.leadSuit,
+    };
+  }
+  const shownKey = shown?.key ?? null;
+  const shownCount = shown?.plays.length ?? 0;
+
+  // Rotation generation (also detects sluffs for new plays). Runs for any
+  // shown trick, including a held one whose last card this client never
+  // rendered live. Builds a new Map when anything changes and commits via
+  // setState — the conditional commit keeps this from triggering
+  // set-state-in-effect as a forced-rerender antipattern.
+  React.useLayoutEffect(() => {
+    if (!shown || showReview || !round) return;
+    const keep = new Set(
+      [held?.key, collecting?.key, liveKey].filter((k) => k != null)
+    );
     const newRotations = new Map(rotations);
     const newSluffs = new Map(sluffInfo);
     let changed = false;
 
     for (const key of newRotations.keys()) {
-      if (!currentIds.has(key)) {
+      if (!keep.has(trickOfPlayKey(key))) {
         newRotations.delete(key);
         changed = true;
       }
     }
     for (const key of newSluffs.keys()) {
-      if (!currentIds.has(key)) {
+      if (!keep.has(trickOfPlayKey(key))) {
         newSluffs.delete(key);
         changed = true;
       }
     }
 
-    for (let i = 0; i < plays.length; i++) {
-      const play = plays[i];
-      if (newRotations.has(play.playerId)) continue;
+    // Sluff detection reads the trick from gameState; point it at the
+    // trick actually shown (a held trick may already be gone from state).
+    const context: ClientGameState = {
+      ...gameState,
+      currentRound: {
+        ...round,
+        currentTrick: { plays: shown.plays, leadSuit: shown.leadSuit },
+      },
+    };
 
-      const sluff = detectSluff(plays, i, gameState);
+    for (let i = 0; i < shown.plays.length; i++) {
+      const play = shown.plays[i];
+      const key = playKey(shown.key, play.playerId);
+      if (newRotations.has(key)) continue;
+
+      const sluff = detectSluff(shown.plays, i, context);
       if (sluff) {
-        newSluffs.set(play.playerId, sluff);
-        newRotations.set(play.playerId, { start: 0, end: 0 });
+        newSluffs.set(key, sluff);
+        newRotations.set(key, { start: 0, end: 0 });
       } else {
         const player = gameState.players.find((p) => p.id === play.playerId);
         if (!player) continue;
         const relPos = ((player.position - myPosition + 4) % 4) as Position;
         const sign = relPos === 0 || relPos === 3 ? 1 : -1;
-        newRotations.set(play.playerId, {
+        newRotations.set(key, {
           start: sign * (12 + Math.random() * 348),
           end: (Math.random() - 0.5) * 8,
         });
@@ -351,10 +480,10 @@ export function TrickArea({
       setRotations(newRotations);
       setSluffInfo(newSluffs);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on plays length to avoid rotation churn
-  }, [plays.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on shown trick identity/size to avoid rotation churn
+  }, [shownKey, shownCount, showReview]);
 
-  if (!trick && !collecting) return null;
+  if (!shown) return null;
 
   const width = compact ? 180 : 320;
   const height = compact ? 150 : 280;
@@ -388,8 +517,26 @@ export function TrickArea({
     return positions[relPos];
   };
 
-  // Determine which plays to render
-  const displayPlays = collecting ? collecting.plays : (trick?.plays ?? []);
+  const collectWinner = collecting
+    ? gameState.players.find((p) => p.id === collecting.winner)
+    : undefined;
+  const collectWinnerRelPos = collectWinner
+    ? getRelativePosition(collectWinner.position)
+    : null;
+  const reviewWinner =
+    showReview && lastTrick
+      ? gameState.players.find((p) => p.id === lastTrick.winner)
+      : undefined;
+
+  const cornerStyle: React.CSSProperties = {
+    position: 'absolute',
+    top: 0,
+    zIndex: 10,
+    fontSize: compact ? '10px' : '12px',
+    lineHeight: 1.2,
+    borderRadius: '6px',
+    padding: compact ? '3px 6px' : '4px 8px',
+  };
 
   return (
     <div
@@ -406,19 +553,100 @@ export function TrickArea({
       }
     >
       <style>{slideKeyframes}</style>
-      {displayPlays.map((play, playIndex) => {
+      {showReview && (
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: compact ? '-4px' : '-8px',
+            background: 'rgba(0,0,0,0.35)',
+            borderRadius: '12px',
+          }}
+        />
+      )}
+      {canReview && (
+        <button
+          type="button"
+          data-testid="last-trick-toggle"
+          aria-pressed={showReview}
+          onClick={toggleReview}
+          style={{
+            ...cornerStyle,
+            left: 0,
+            cursor: 'pointer',
+            color: '#f9fafb',
+            background: showReview
+              ? 'rgba(255,255,255,0.25)'
+              : 'rgba(0,0,0,0.3)',
+            border: '1px solid rgba(255,255,255,0.35)',
+          }}
+        >
+          {showReview ? 'Hide' : 'Last trick'}
+        </button>
+      )}
+      {reviewWinner && (
+        // Two lines so the name gets the corner's full width; the gold ring
+        // on the winning card carries the same information if it truncates.
+        <div
+          data-testid="last-trick-winner"
+          title={`Won by ${reviewWinner.nickname}`}
+          style={{
+            ...cornerStyle,
+            right: 0,
+            maxWidth: compact ? '62px' : '100px',
+            textAlign: 'right',
+            color: '#fde68a',
+            background: 'rgba(0,0,0,0.45)',
+          }}
+        >
+          <div style={{ fontSize: '0.8em', opacity: 0.8 }}>Won by</div>
+          <div
+            style={{
+              fontWeight: 600,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {reviewWinner.nickname}
+          </div>
+        </div>
+      )}
+      {shown.plays.map((play, playIndex) => {
         const player = gameState.players.find((p) => p.id === play.playerId);
         if (!player) return null;
 
         const relPos = getRelativePosition(player.position);
+        const key = playKey(shown.key, play.playerId);
+        const rot = rotations.get(key) ?? { start: 0, end: 0 };
 
-        const rot = collecting
-          ? (collecting.rotations.get(play.playerId) ?? { start: 0, end: 0 })
-          : (rotations.get(play.playerId) ?? { start: 0, end: 0 });
+        if (showReview) {
+          // Static, un-tucked layout: every card fully visible, winner ringed.
+          const isWinner = play.playerId === lastTrick?.winner;
+          return (
+            <div
+              key={key}
+              data-testid="last-trick-card"
+              style={{
+                position: 'absolute',
+                ...getPositionStyle(relPos),
+                zIndex: playIndex + 1,
+              }}
+            >
+              <div
+                style={{
+                  transform: `rotate(${rot.end}deg)`,
+                  borderRadius: '8px',
+                  boxShadow: isWinner ? '0 0 0 3px #fbbf24' : undefined,
+                }}
+              >
+                <Card card={play.card} small={compact} />
+              </div>
+            </div>
+          );
+        }
 
-        const sluffData = collecting
-          ? collecting.sluffs.get(play.playerId)
-          : sluffInfo.get(play.playerId);
+        const sluffData = sluffInfo.get(key);
         const isSluff = !!sluffData;
 
         // Resolve target player's relative position for sluff positioning
@@ -445,27 +673,29 @@ export function TrickArea({
               )
             : { position: 'absolute' as const, ...getPositionStyle(relPos) };
 
+        const isCollecting =
+          collecting !== null && collectWinnerRelPos !== null;
         const zIndex = isSluff ? 0 : playIndex + 1;
-        const animDuration = isSluff && !collecting ? '2000ms' : '350ms';
+        const animDuration = isSluff && !isCollecting ? '2000ms' : '350ms';
 
         return (
-          <div key={play.playerId} style={{ ...positionStyle, zIndex }}>
+          <div key={key} style={{ ...positionStyle, zIndex }}>
             <div
               style={
                 {
-                  animation: collecting
-                    ? 'collect 400ms ease-in forwards'
+                  animation: isCollecting
+                    ? `collect ${TRICK_COLLECT_MS}ms ease-in forwards`
                     : `${getAnimationName(relPos)} ${animDuration} ease-out forwards`,
                   '--rot-start': `${rot.start}deg`,
                   '--rot-end': `${rot.end}deg`,
-                  ...(collecting
+                  ...(isCollecting
                     ? (() => {
                         const c =
                           isSluff && targetRelPos !== null
                             ? getSluffCollectOffset(
                                 relPos,
                                 targetRelPos,
-                                collecting.winnerRelPos,
+                                collectWinnerRelPos,
                                 width,
                                 offset,
                                 gap,
@@ -476,7 +706,7 @@ export function TrickArea({
                               )
                             : getCollectOffset(
                                 relPos,
-                                collecting.winnerRelPos,
+                                collectWinnerRelPos,
                                 width,
                                 offset,
                                 gap,

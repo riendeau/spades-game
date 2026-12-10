@@ -1,9 +1,62 @@
-import { test, expect } from '../fixtures/game-fixtures';
+import type { WebSocketRoute } from '@playwright/test';
+import { test, expect, type Page } from '../fixtures/game-fixtures';
 import { completeAllBids } from '../helpers/bidding-helpers';
 import {
   completeTrick,
+  findCurrentPlayer,
   playCurrentPlayerCard,
 } from '../helpers/playing-helpers';
+
+/**
+ * Puts a page's socket.io websocket behind a valve that can hold
+ * server→client frames and later release them in one burst — reproducing a
+ * laggy client (a stalled connection flushing, or long-polling packing
+ * several packets into one response) where the trick-end update and the
+ * cleared-table update arrive back-to-back.
+ *
+ * Playwright routes websockets by patching `WebSocket` when a document
+ * loads, so a route added to an already-loaded page never sees the existing
+ * socket — not even after a reconnect (a `__blipSocket()` blip goes
+ * unrouted). Hence the reload, which also exercises the restore path: the
+ * reloaded page rebuilds the table from `reconnect:success`.
+ */
+async function installLagValve(page: Page) {
+  let holding = false;
+  let routed = false;
+  const queue: Parameters<WebSocketRoute['send']>[0][] = [];
+  let release: (() => void) | null = null;
+
+  await page.routeWebSocket(/\/socket\.io\//, (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((msg) => {
+      routed = true;
+      if (holding) queue.push(msg);
+      else ws.send(msg);
+    });
+    ws.onMessage((msg) => server.send(msg));
+    release = () => {
+      holding = false;
+      for (const msg of queue.splice(0)) ws.send(msg);
+    };
+  });
+
+  // Arm the listener before reload(): console listeners survive navigation.
+  const reconnected = page.waitForEvent('console', {
+    predicate: (msg) => msg.text().includes('[game] reconnect:success'),
+    timeout: 15_000,
+  });
+  await page.reload();
+  await reconnected;
+  // socket.io reconnects over polling first; wait for the websocket upgrade
+  await expect.poll(() => routed, { timeout: 10_000 }).toBe(true);
+
+  return {
+    hold: () => {
+      holding = true;
+    },
+    release: () => release?.(),
+  };
+}
 
 test.describe('trick card visibility after completion', () => {
   // After the 4th card is played the server briefly holds the game in
@@ -71,5 +124,62 @@ test.describe('trick card visibility after completion', () => {
     await expect(players[0].getByText(/Round \d+ Complete/)).toBeVisible({
       timeout: 10_000,
     });
+  });
+
+  test('a lagging client still shows all 4 cards when both updates arrive at once', async ({
+    fourPlayerBidding,
+  }) => {
+    const { players } = fourPlayerBidding;
+    await completeAllBids(players, 3);
+
+    for (let i = 0; i < 3; i++) {
+      await playCurrentPlayerCard(players);
+    }
+
+    // The 4th card's player plays it; observe from a different seat.
+    const fourth = await findCurrentPlayer(players);
+    const observer = players.find((p) => p !== fourth)!;
+    const valve = await installLagValve(observer);
+    const trickCards = observer.locator('[data-testid="trick-card"]');
+    await expect(trickCards).toHaveCount(3);
+
+    valve.hold();
+    await playCurrentPlayerCard(players);
+    // Let the server finish its 1500ms trick-end pause and collect the trick,
+    // so the observer receives "4 cards" and "table cleared" back-to-back.
+    await observer.waitForTimeout(2_500);
+    valve.release();
+
+    await expect(trickCards).toHaveCount(4, { timeout: 2_000 });
+    // The client-side hold keeps them up even though the server has long
+    // since cleared the table (previously they were swept within ~400ms).
+    await observer.waitForTimeout(1_000);
+    await expect(trickCards).toHaveCount(4);
+    await expect(trickCards).toHaveCount(0, { timeout: 5_000 });
+  });
+
+  test('"Last trick" shows the previous trick on demand', async ({
+    fourPlayerBidding,
+  }) => {
+    const { players } = fourPlayerBidding;
+    await completeAllBids(players, 3);
+
+    const page = players[0];
+    const toggle = page.getByTestId('last-trick-toggle');
+    // Nothing to review before the first trick completes
+    await expect(toggle).toHaveCount(0);
+
+    await completeTrick(players);
+
+    // Hidden while the completed trick is still held on the table
+    await expect(page.locator('[data-testid="trick-card"]')).toHaveCount(0, {
+      timeout: 5_000,
+    });
+    await toggle.click();
+    await expect(page.getByTestId('last-trick-card')).toHaveCount(4);
+    await expect(page.getByTestId('last-trick-winner')).toContainText('Won by');
+
+    await toggle.click();
+    await expect(page.getByTestId('last-trick-card')).toHaveCount(0);
   });
 });

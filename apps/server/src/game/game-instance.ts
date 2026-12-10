@@ -124,6 +124,33 @@ export class GameInstance {
     return context.disabledBids;
   }
 
+  // The most recently completed trick: the one on the table during
+  // 'trick-end' (its winner is already decided), otherwise the last one
+  // collected this round.
+  private getLastTrick(): NonNullable<
+    ClientGameState['currentRound']
+  >['lastTrick'] {
+    const round = this.state.currentRound;
+    if (!round) return null;
+    const onTable = round.currentTrick;
+    if (this.state.phase === 'trick-end' && onTable.winner) {
+      return {
+        trickNumber: round.tricks.length + 1,
+        plays: onTable.plays,
+        leadSuit: onTable.leadSuit,
+        winner: onTable.winner,
+      };
+    }
+    const collected = round.tricks.at(-1);
+    if (!collected?.winner) return null;
+    return {
+      trickNumber: round.tricks.length,
+      plays: collected.plays,
+      leadSuit: collected.leadSuit,
+      winner: collected.winner,
+    };
+  }
+
   toClientState(): ClientGameState {
     const tricksWon: Record<PlayerId, number> = {};
     this.state.players.forEach((p) => {
@@ -162,6 +189,7 @@ export class GameInstance {
             },
             tricksWon,
             spadesBroken: this.state.currentRound.spadesBroken,
+            lastTrick: this.getLastTrick(),
           }
         : null,
       dealerPosition: this.state.dealerPosition,

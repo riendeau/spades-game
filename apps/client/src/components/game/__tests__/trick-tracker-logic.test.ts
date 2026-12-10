@@ -77,6 +77,7 @@ function makeGameState(
       currentTrick: { plays: [], leadSuit: null },
       tricksWon: { p0: 0, p1: 0, p2: 0, p3: 0 },
       spadesBroken: false,
+      lastTrick: null,
     },
     dealerPosition: 0,
     currentPlayerPosition: 1,
@@ -105,6 +106,7 @@ describe('extractTrickTrackerData', () => {
         currentTrick: { plays: [], leadSuit: null },
         tricksWon: { p0: 0, p1: 0, p2: 0, p3: 0 },
         spadesBroken: false,
+        lastTrick: null,
       },
     });
     const data = extractTrickTrackerData(gs)!;
@@ -125,6 +127,7 @@ describe('extractTrickTrackerData', () => {
         currentTrick: { plays: [], leadSuit: null },
         tricksWon: { p0: 0, p1: 0, p2: 0, p3: 0 },
         spadesBroken: false,
+        lastTrick: null,
       },
     });
     const data = extractTrickTrackerData(gs)!;
@@ -146,6 +149,7 @@ describe('extractTrickTrackerData', () => {
         currentTrick: { plays: [], leadSuit: null },
         tricksWon: { p0: 2, p1: 1, p2: 3, p3: 2 },
         spadesBroken: true,
+        lastTrick: null,
       },
     });
     const data = extractTrickTrackerData(gs)!;
@@ -181,6 +185,7 @@ describe('extractTrickTrackerData', () => {
         currentTrick: { plays: [], leadSuit: null },
         tricksWon: { p0: 0, p1: 0, p2: 0, p3: 0 },
         spadesBroken: false,
+        lastTrick: null,
       },
     });
     const data = extractTrickTrackerData(gs)!;
