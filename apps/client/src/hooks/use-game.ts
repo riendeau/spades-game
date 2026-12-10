@@ -15,7 +15,7 @@ export function useGame() {
   const { socket, connected } = useSocket();
 
   // Subscribe only to state fields that drive rendering — avoids re-renders
-  // from unrelated store fields (sessionToken, nickname, lastTrickWinner).
+  // from unrelated store fields (sessionToken, nickname).
   const roomId = useGameStore((s) => s.roomId);
   const myPosition = useGameStore((s) => s.myPosition);
   const gameState = useGameStore((s) => s.gameState);
@@ -102,12 +102,6 @@ export function useGame() {
         playPendingRef.current = false;
         useGameStore.getState().removeCard(card);
       }
-    });
-
-    socket.on('game:trick-won', ({ winnerId }) => {
-      const { setTrickWinner, clearTrickWinner } = useGameStore.getState();
-      setTrickWinner(winnerId);
-      setTimeout(clearTrickWinner, 2000);
     });
 
     socket.on('game:round-end', ({ roundSummary, effects, scoreHistory }) => {
@@ -223,7 +217,6 @@ export function useGame() {
       socket.off('game:state-update');
       socket.off('game:cards-dealt');
       socket.off('game:card-played');
-      socket.off('game:trick-won');
       socket.off('game:round-end');
       socket.off('game:ended');
       socket.off('game:summary');

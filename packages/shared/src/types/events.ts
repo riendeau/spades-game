@@ -155,6 +155,21 @@ export interface ClientGameState {
     };
     tricksWon: Record<PlayerId, number>;
     spadesBroken: boolean;
+    /**
+     * The most recently completed trick of this round, or null before the
+     * first one. During `trick-end` this is the trick still on the table
+     * (identical to `currentTrick`); after collection it is the trick just
+     * swept. Carried in every state update so a client never depends on
+     * having rendered the brief all-four-cards state — see TrickArea's
+     * minimum display hold.
+     */
+    lastTrick: {
+      /** 1-based trick number within the round. */
+      trickNumber: number;
+      plays: { playerId: PlayerId; card: Card }[];
+      leadSuit: Card['suit'] | null;
+      winner: PlayerId;
+    } | null;
   } | null;
   dealerPosition: Position;
   currentPlayerPosition: Position;

@@ -31,7 +31,6 @@ interface GameStore {
   myHand: Card[];
 
   // UI state
-  lastTrickWinner: string | null;
   roundSummary: RoundSummary | null;
   roundEffects: RoundEffect[];
   scoreHistory: ScoreHistoryEntry[];
@@ -66,8 +65,6 @@ interface GameStore {
   setGameState: (state: ClientGameState) => void;
   setHand: (hand: Card[]) => void;
   removeCard: (card: Card) => void;
-  setTrickWinner: (winnerId: string) => void;
-  clearTrickWinner: () => void;
   setRoundSummary: (summary: RoundSummary) => void;
   clearRoundSummary: () => void;
   setRoundEffects: (effects: RoundEffect[]) => void;
@@ -213,7 +210,6 @@ const initialState = {
   nickname: null,
   gameState: null,
   myHand: [],
-  lastTrickWinner: null,
   roundSummary: null,
   roundEffects: [],
   scoreHistory: [],
@@ -249,10 +245,6 @@ export const useGameStore = create<GameStore>((set) => ({
         (c) => !(c.suit === card.suit && c.rank === card.rank)
       ),
     })),
-
-  setTrickWinner: (winnerId) => set({ lastTrickWinner: winnerId }),
-
-  clearTrickWinner: () => set({ lastTrickWinner: null }),
 
   setRoundSummary: (summary) => set({ roundSummary: summary }),
 
