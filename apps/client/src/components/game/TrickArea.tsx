@@ -401,15 +401,12 @@ export function TrickArea({
   const showReview =
     reviewing && lastTrick !== null && !busy && gameState.phase === 'playing';
 
-  // What the table shows, in priority order.
+  // What the table shows, in priority order. The last-trick review is not
+  // one of these: it is drawn as a separate layer over the table, with the
+  // table's cards kept mounted underneath (only hidden). Swapping them out
+  // instead would remount the live cards on close and replay their slide-in.
   let shown: ShownTrick | null = null;
-  if (showReview && lastTrick && lastKey) {
-    shown = {
-      key: lastKey,
-      plays: lastTrick.plays,
-      leadSuit: lastTrick.leadSuit,
-    };
-  } else if (held) {
+  if (held) {
     shown = held;
   } else if (collecting) {
     shown = collecting;
@@ -429,7 +426,7 @@ export function TrickArea({
   // setState — the conditional commit keeps this from triggering
   // set-state-in-effect as a forced-rerender antipattern.
   React.useLayoutEffect(() => {
-    if (!shown || showReview || !round) return;
+    if (!shown || !round) return;
     const keep = new Set(
       [held?.key, collecting?.key, liveKey].filter((k) => k != null)
     );
@@ -486,7 +483,7 @@ export function TrickArea({
       setSluffInfo(newSluffs);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on shown trick identity/size to avoid rotation churn
-  }, [shownKey, shownCount, showReview]);
+  }, [shownKey, shownCount]);
 
   if (!shown) return null;
 
@@ -554,123 +551,141 @@ export function TrickArea({
           }}
         />
       )}
-      {shown.plays.map((play, playIndex) => {
-        const player = gameState.players.find((p) => p.id === play.playerId);
-        if (!player) return null;
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          visibility: showReview ? 'hidden' : 'visible',
+        }}
+      >
+        {shown.plays.map((play, playIndex) => {
+          const player = gameState.players.find((p) => p.id === play.playerId);
+          if (!player) return null;
 
-        const relPos = getRelativePosition(player.position);
-        const key = playKey(shown.key, play.playerId);
-        const rot = rotations.get(key) ?? { start: 0, end: 0 };
+          const relPos = getRelativePosition(player.position);
+          const key = playKey(shown.key, play.playerId);
+          const rot = rotations.get(key) ?? { start: 0, end: 0 };
 
-        if (showReview) {
-          // Static, un-tucked layout: every card fully visible, winner ringed.
-          const isWinner = play.playerId === lastTrick?.winner;
+          const sluffData = sluffInfo.get(key);
+          const isSluff = !!sluffData;
+
+          // Resolve target player's relative position for sluff positioning
+          let targetRelPos: Position | null = null;
+          if (isSluff) {
+            const targetPlayer = gameState.players.find(
+              (p) => p.id === sluffData.targetPlayerId
+            );
+            if (targetPlayer) {
+              targetRelPos = getRelativePosition(targetPlayer.position);
+            }
+          }
+
+          const positionStyle =
+            isSluff && targetRelPos !== null
+              ? getSluffPositionStyle(
+                  relPos,
+                  targetRelPos,
+                  width,
+                  offset,
+                  gap,
+                  cardWidth,
+                  cardHeight
+                )
+              : { position: 'absolute' as const, ...getPositionStyle(relPos) };
+
+          const isCollecting =
+            collecting !== null && collectWinnerRelPos !== null;
+          const zIndex = isSluff ? 0 : playIndex + 1;
+          const animDuration = isSluff && !isCollecting ? '2000ms' : '350ms';
+
           return (
-            <div
-              key={key}
-              data-testid="last-trick-card"
-              data-winner={isWinner || undefined}
-              style={{
-                position: 'absolute',
-                ...getPositionStyle(relPos),
-                zIndex: playIndex + 1,
-              }}
-            >
+            <div key={key} style={{ ...positionStyle, zIndex }}>
               <div
-                style={{
-                  transform: `rotate(${rot.end}deg)`,
-                  borderRadius: '8px',
-                  boxShadow: isWinner ? '0 0 0 3px #fbbf24' : undefined,
-                }}
+                style={
+                  {
+                    animation: isCollecting
+                      ? `collect ${TRICK_COLLECT_MS}ms ease-in forwards`
+                      : `${getAnimationName(relPos)} ${animDuration} ease-out forwards`,
+                    '--rot-start': `${rot.start}deg`,
+                    '--rot-end': `${rot.end}deg`,
+                    ...(isCollecting
+                      ? (() => {
+                          const c =
+                            isSluff && targetRelPos !== null
+                              ? getSluffCollectOffset(
+                                  relPos,
+                                  targetRelPos,
+                                  collectWinnerRelPos,
+                                  width,
+                                  offset,
+                                  gap,
+                                  cardWidth,
+                                  cardHeight,
+                                  slideDist,
+                                  slideDistX
+                                )
+                              : getCollectOffset(
+                                  relPos,
+                                  collectWinnerRelPos,
+                                  width,
+                                  offset,
+                                  gap,
+                                  slideDist,
+                                  slideDistX
+                                );
+                          return {
+                            '--collect-x': `${c.x}px`,
+                            '--collect-y': `${c.y}px`,
+                            '--collect-rot': `${c.rot}deg`,
+                          };
+                        })()
+                      : {}),
+                  } as React.CSSProperties
+                }
               >
-                <Card card={play.card} small={compact} />
+                <Card card={play.card} small={compact} testId="trick-card" />
               </div>
             </div>
           );
-        }
-
-        const sluffData = sluffInfo.get(key);
-        const isSluff = !!sluffData;
-
-        // Resolve target player's relative position for sluff positioning
-        let targetRelPos: Position | null = null;
-        if (isSluff) {
-          const targetPlayer = gameState.players.find(
-            (p) => p.id === sluffData.targetPlayerId
-          );
-          if (targetPlayer) {
-            targetRelPos = getRelativePosition(targetPlayer.position);
-          }
-        }
-
-        const positionStyle =
-          isSluff && targetRelPos !== null
-            ? getSluffPositionStyle(
-                relPos,
-                targetRelPos,
-                width,
-                offset,
-                gap,
-                cardWidth,
-                cardHeight
-              )
-            : { position: 'absolute' as const, ...getPositionStyle(relPos) };
-
-        const isCollecting =
-          collecting !== null && collectWinnerRelPos !== null;
-        const zIndex = isSluff ? 0 : playIndex + 1;
-        const animDuration = isSluff && !isCollecting ? '2000ms' : '350ms';
-
-        return (
-          <div key={key} style={{ ...positionStyle, zIndex }}>
-            <div
-              style={
-                {
-                  animation: isCollecting
-                    ? `collect ${TRICK_COLLECT_MS}ms ease-in forwards`
-                    : `${getAnimationName(relPos)} ${animDuration} ease-out forwards`,
-                  '--rot-start': `${rot.start}deg`,
-                  '--rot-end': `${rot.end}deg`,
-                  ...(isCollecting
-                    ? (() => {
-                        const c =
-                          isSluff && targetRelPos !== null
-                            ? getSluffCollectOffset(
-                                relPos,
-                                targetRelPos,
-                                collectWinnerRelPos,
-                                width,
-                                offset,
-                                gap,
-                                cardWidth,
-                                cardHeight,
-                                slideDist,
-                                slideDistX
-                              )
-                            : getCollectOffset(
-                                relPos,
-                                collectWinnerRelPos,
-                                width,
-                                offset,
-                                gap,
-                                slideDist,
-                                slideDistX
-                              );
-                        return {
-                          '--collect-x': `${c.x}px`,
-                          '--collect-y': `${c.y}px`,
-                          '--collect-rot': `${c.rot}deg`,
-                        };
-                      })()
-                    : {}),
-                } as React.CSSProperties
-              }
-            >
-              <Card card={play.card} small={compact} testId="trick-card" />
-            </div>
-          </div>
-        );
-      })}
+        })}
+      </div>
+      {showReview && lastTrick && lastKey && (
+        <div style={{ position: 'absolute', inset: 0 }}>
+          {lastTrick.plays.map((play, playIndex) => {
+            const player = gameState.players.find(
+              (p) => p.id === play.playerId
+            );
+            if (!player) return null;
+            const relPos = getRelativePosition(player.position);
+            const key = playKey(lastKey, play.playerId);
+            const rot = rotations.get(key) ?? { start: 0, end: 0 };
+            // Static, un-tucked layout: every card fully visible, winner ringed.
+            const isWinner = play.playerId === lastTrick.winner;
+            return (
+              <div
+                key={key}
+                data-testid="last-trick-card"
+                data-winner={isWinner || undefined}
+                style={{
+                  position: 'absolute',
+                  ...getPositionStyle(relPos),
+                  zIndex: playIndex + 1,
+                }}
+              >
+                <div
+                  style={{
+                    transform: `rotate(${rot.end}deg)`,
+                    borderRadius: '8px',
+                    boxShadow: isWinner ? '0 0 0 3px #fbbf24' : undefined,
+                  }}
+                >
+                  <Card card={play.card} small={compact} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

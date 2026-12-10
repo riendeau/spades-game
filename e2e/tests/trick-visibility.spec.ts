@@ -186,4 +186,32 @@ test.describe('trick card visibility after completion', () => {
     await toggle.click();
     await expect(page.getByTestId('last-trick-card')).toHaveCount(0);
   });
+
+  test("closing the review does not replay the current trick's cards", async ({
+    fourPlayerBidding,
+  }) => {
+    const { players } = fourPlayerBidding;
+    await completeAllBids(players, 3);
+    await completeTrick(players);
+
+    // The next trick is under way: one card on the table
+    await playCurrentPlayerCard(players);
+    const page = players[0];
+    const liveCard = page.locator('[data-testid="trick-card"]');
+    await expect(liveCard).toHaveCount(1);
+
+    // Tag the card's DOM node; a remount (which restarts its slide-in
+    // animation) would replace the node and lose the tag.
+    await liveCard.evaluate((el) => el.setAttribute('data-e2e-tag', 'live'));
+
+    const toggle = page.getByTestId('last-trick-toggle');
+    await toggle.click();
+    await expect(page.getByTestId('last-trick-card')).toHaveCount(4);
+    await expect(liveCard).toBeHidden();
+    await toggle.click();
+    await expect(page.getByTestId('last-trick-card')).toHaveCount(0);
+
+    await expect(liveCard).toBeVisible();
+    await expect(liveCard).toHaveAttribute('data-e2e-tag', 'live');
+  });
 });
