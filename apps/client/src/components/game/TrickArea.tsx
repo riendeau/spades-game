@@ -555,6 +555,13 @@ export function TrickArea({
         style={{
           position: 'absolute',
           inset: 0,
+          // Both are needed. Card has `transition: all`, and visibility is
+          // inherited and animatable, so on its own it only switches off when
+          // each card's transition ends, leaving the cards showing briefly.
+          // Opacity on this wrapper is not inherited, so nothing transitions
+          // it and it hides them at once. Visibility then keeps them out of
+          // hit-testing and the accessibility tree.
+          opacity: showReview ? 0 : 1,
           visibility: showReview ? 'hidden' : 'visible',
         }}
       >

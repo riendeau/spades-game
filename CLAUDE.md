@@ -194,6 +194,7 @@ http://localhost:5173/room/ABC123?mobile   # Pre-fills room code
 - No CSS preprocessing or CSS-in-JS libraries
 - Design system uses hard-coded colors and spacing values
 - **Overlapping elements**: Avoid using `opacity` on elements that overlap (e.g., cards with negative margins). Use CSS filters (`grayscale`, `brightness`) and solid background colors instead to prevent transparency stacking artifacts
+- **Hiding a subtree that contains `Card`s needs `opacity: 0`, not just `visibility: hidden`**: `Card` has `transition: all 0.15s`, and `visibility` is both inherited and animatable. An ancestor's `visibility: hidden` is therefore transitioned on each card, which stays visible for ~150ms and then disappears abruptly. Opacity is not inherited, so setting it on the wrapper takes effect at once. Use both: opacity for the instant hide, visibility to drop the cards from hit-testing and the accessibility tree. Never use `display: none` for a temporary hide, since it restarts the cards' CSS animations when they are shown again. See the last-trick review layer in `TrickArea`.
 
 ### Player Badge Design System
 

@@ -206,6 +206,17 @@ test.describe('trick card visibility after completion', () => {
 
     const toggle = page.getByTestId('last-trick-toggle');
     await toggle.click();
+    // Hidden at once, not after a transition: read without retrying. Card's
+    // `transition: all` delays an inherited visibility change by ~150ms, so a
+    // visibility-only hide let the live card show through the review briefly.
+    const effectiveOpacity = await liveCard.evaluate((el) => {
+      let o = 1;
+      for (let n: Element | null = el; n; n = n.parentElement) {
+        o *= Number(getComputedStyle(n).opacity);
+      }
+      return o;
+    });
+    expect(effectiveOpacity).toBe(0);
     await expect(page.getByTestId('last-trick-card')).toHaveCount(4);
     await expect(liveCard).toBeHidden();
     await toggle.click();
