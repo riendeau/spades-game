@@ -16,6 +16,7 @@ import {
 } from '../../styles/colors';
 import { AdUnit } from '../ads/AdUnit';
 import { BiddingPanel } from '../bidding/BiddingPanel';
+import { AntiElevenIndicator } from './AntiElevenIndicator';
 import { OpponentArea } from './OpponentArea';
 import { PlayerHand } from './PlayerHand';
 import { ScoreBoard } from './ScoreBoard';
@@ -223,6 +224,13 @@ export function GameTable({
                 />
               </svg>
             </button>
+            {gameState.antiEleven && (
+              <AntiElevenIndicator
+                chance={gameState.antiEleven.chance}
+                fired={gameState.antiEleven.fired}
+                compact={isMobile}
+              />
+            )}
           </div>
         </div>
         <div

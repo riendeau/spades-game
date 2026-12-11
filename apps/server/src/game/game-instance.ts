@@ -1,3 +1,4 @@
+import { getAntiElevenStatus } from '@spades/mods';
 import {
   type GameState,
   type GameConfig,
@@ -213,7 +214,21 @@ export class GameInstance {
       }
     }
 
+    // After the block above, so the 4th bidder's decision is already made.
+    const antiEleven = this.getAntiElevenIndicator();
+    if (antiEleven) {
+      result.antiEleven = antiEleven;
+    }
+
     return result;
+  }
+
+  // The anti-11 mod's odds and whether it has fired, for every player to see.
+  // A firing shows up in the very update that rolls it (the 4th bidder's turn
+  // starting), since toClientState() computes this after getDisabledBids().
+  private getAntiElevenIndicator(): ClientGameState['antiEleven'] {
+    if (!hookExecutor.getAllModIds().includes('anti-eleven')) return undefined;
+    return getAntiElevenStatus(this.getModState('anti-eleven'));
   }
 
   addPlayer(
