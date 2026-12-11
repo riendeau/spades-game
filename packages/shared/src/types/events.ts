@@ -177,6 +177,14 @@ export interface ClientGameState {
   winningScore: number;
   disabledBids?: number[];
   teamNames?: { team1: string; team2: string };
+  /**
+   * Public state of the anti-11 mod, for the table-wide indicator; absent when
+   * the mod isn't loaded. `chance` (0–1) is this round's odds of the trap
+   * firing on a qualifying 4th bid. `fired` turns true the moment the trap
+   * rolls a hit (as the 4th bidder's turn begins) and stays true until the
+   * round ends.
+   */
+  antiEleven?: { chance: number; fired: boolean };
 }
 
 export interface ScoreHistoryEntry {

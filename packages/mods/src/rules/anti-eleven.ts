@@ -143,3 +143,23 @@ export const antiElevenMod: RuleMod = {
     },
   },
 };
+
+/**
+ * Read-only view of the mod's state for display. `chance` is the probability
+ * (0–1) that the trap fires if this round reaches a qualifying 4th bid;
+ * `fired` is whether it already has this round (i.e. a bid is disabled). Kept
+ * here so the state's shape stays private to the mod.
+ *
+ * Note `chance` reads 0 once the trap has fired, since firing spends the odds;
+ * callers should show `fired` in preference to it.
+ */
+export function getAntiElevenStatus(modState: unknown): {
+  chance: number;
+  fired: boolean;
+} {
+  const state = (modState ?? {}) as Partial<AntiElevenState>;
+  return {
+    chance: state.disablementChance ?? 0,
+    fired: state.shouldDisableThisTurn === true && state.disabledBid != null,
+  };
+}
