@@ -65,6 +65,8 @@ export function ScoreBoard({ gameState, compact = false }: ScoreBoardProps) {
     );
   }
 
+  // Desktop: GameTable stretches this to the height of the button stack beside
+  // it, and the team boxes absorb the difference.
   return (
     <div
       style={{
@@ -72,10 +74,14 @@ export function ScoreBoard({ gameState, compact = false }: ScoreBoardProps) {
         borderRadius: '12px',
         padding: '12px',
         boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+        alignSelf: 'stretch',
+        display: 'flex',
+        flexDirection: 'column',
       }}
     >
       <div
         style={{
+          flex: 1,
           display: 'flex',
           gap: '8px',
           justifyContent: 'center',
@@ -91,6 +97,9 @@ export function ScoreBoard({ gameState, compact = false }: ScoreBoardProps) {
             color: '#fff',
             textAlign: 'center',
             minWidth: '70px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
           }}
         >
           <div style={{ fontSize: '22px', fontWeight: 700 }}>
@@ -110,6 +119,9 @@ export function ScoreBoard({ gameState, compact = false }: ScoreBoardProps) {
             color: '#fff',
             textAlign: 'center',
             minWidth: '70px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
           }}
         >
           <div style={{ fontSize: '22px', fontWeight: 700 }}>
