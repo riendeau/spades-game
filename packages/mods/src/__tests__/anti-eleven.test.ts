@@ -6,7 +6,7 @@ import type {
 } from '@spades/shared';
 import { createInitialGameState, DEFAULT_GAME_CONFIG } from '@spades/shared';
 import { describe, it, expect, vi } from 'vitest';
-import { antiElevenMod } from '../rules/anti-eleven.js';
+import { antiElevenMod, getAntiElevenStatus } from '../rules/anti-eleven.js';
 
 const onCalculateDisabledBids = antiElevenMod.hooks.onCalculateDisabledBids!;
 const onRoundEnd = antiElevenMod.hooks.onRoundEnd!;
@@ -281,5 +281,29 @@ describe('antiElevenMod', () => {
       // ...which at 0% can never disable anything.
       expect(next.disabledBids).toEqual([]);
     });
+  });
+});
+
+describe('getAntiElevenStatus', () => {
+  it('defaults to 0% and not fired for an empty state', () => {
+    expect(getAntiElevenStatus(undefined)).toEqual({ chance: 0, fired: false });
+  });
+
+  it('reflects a firing made by the bid hook, through to round end', () => {
+    const fired = onCalculateDisabledBids(
+      makeBidContext([makeBid(3), makeBid(3), makeBid(2)], {
+        disablementChance: 1,
+        disabledBid: null,
+      })
+    );
+    expect(getAntiElevenStatus(fired.modState)).toEqual({
+      chance: 0,
+      fired: true,
+    });
+
+    const reset = onRoundEnd(
+      makeRoundEndContext(makeRoundSummary(), fired.modState)
+    );
+    expect(getAntiElevenStatus(reset.modState).fired).toBe(false);
   });
 });

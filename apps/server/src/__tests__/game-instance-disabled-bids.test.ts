@@ -101,4 +101,43 @@ describe('GameInstance disabled-bid enforcement', () => {
 
     expect(game.getDisabledBids(bidderIds[0])).toEqual([]);
   });
+
+  describe('anti-eleven indicator', () => {
+    it('reports the round odds while the trap has not fired', () => {
+      const { game } = setupBiddingGame();
+      game.setModState('anti-eleven', {
+        disablementChance: 0.3,
+        disabledBid: null,
+      });
+      expect(game.toClientState().antiEleven).toEqual({
+        chance: 0.3,
+        fired: false,
+      });
+    });
+
+    it('is absent when the mod is not loaded', () => {
+      hookExecutor.clearMods();
+      const { game } = setupBiddingGame();
+      expect(game.toClientState().antiEleven).toBeUndefined();
+    });
+
+    it('reports a firing in the same update that rolls it', () => {
+      const { game, bidderIds } = setupBiddingGame();
+      expect(game.makeBid(bidderIds[0], 3).valid).toBe(true);
+      expect(game.makeBid(bidderIds[1], 3).valid).toBe(true);
+      expect(game.makeBid(bidderIds[2], 2).valid).toBe(true);
+      forceDisablement(game);
+
+      // No getDisabledBids() call has happened yet, so this toClientState()
+      // is the one that rolls — and it must already carry the result.
+      const state = game.toClientState();
+      expect(state.disabledBids).toEqual([3]);
+      expect(state.antiEleven?.fired).toBe(true);
+
+      // It stays up through the rest of the round.
+      expect(game.makeBid(bidderIds[3], 4).valid).toBe(true);
+      expect(game.getState().phase).toBe('playing');
+      expect(game.toClientState().antiEleven?.fired).toBe(true);
+    });
+  });
 });
