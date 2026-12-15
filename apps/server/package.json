@@ -11,12 +11,12 @@
     "irl-game-sql": "tsx src/scripts/irl-game-sql.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.17.0",
+    "@anthropic-ai/sdk": "^1.20.0",
     "@spades/mods": "workspace:*",
     "@spades/shared": "workspace:*",
     "connect-pg-simple": "^10.0.0",
     "express": "^5.3.0",
-    "express-rate-limit": "^8.7.5",
+    "express-rate-limit": "^8.7.6",
     "express-session": "^1.18.1",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
