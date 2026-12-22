@@ -166,6 +166,7 @@ export function setupSocketHandlers(io: TypedServer): void {
     console.log(
       `[socket] connected id=${socket.id} transport=${socket.conn.transport.name}`
     );
+    attachHandshakeSession(socket);
 
     safeOn(socket, 'room:create', ({ nickname }) => {
       handleCreateRoom(socket, nickname);
@@ -229,6 +230,32 @@ export function setupSocketHandlers(io: TypedServer): void {
       handleDisconnect(socket, io, reason);
     });
   });
+}
+
+// Attach the session named in the handshake, so packets the client buffered
+// while offline find it. socket.io-client flushes those before its 'connect'
+// event, i.e. before player:reconnect can be sent. Must run synchronously in
+// the 'connection' handler: that is still ahead of any packet, and unlike
+// io.use() middleware it never runs for a socket that closed mid-handshake
+// (whose 'disconnect' would never fire to release the session again).
+//
+// Only the session is attached here. player:reconnect still follows and does
+// the rest (join the room, mark the seat connected, resync the client), and it
+// reports any failure, so an unusable token is simply ignored.
+function attachHandshakeSession(socket: TypedSocket): void {
+  // Client-supplied, so the type is unknown until checked.
+  const sessionToken: unknown = socket.handshake.auth.sessionToken;
+  if (typeof sessionToken !== 'string') return;
+  if (!roomManager.isSessionValid(sessionToken)) return;
+
+  const session = roomManager.getSession(sessionToken);
+  const room = session && roomManager.getRoom(session.roomId);
+  const seated = room?.game
+    .getState()
+    .players.some((p) => p.id === session?.playerId);
+  if (!seated) return;
+
+  roomManager.updateSessionSocket(sessionToken, socket.id);
 }
 
 function handleCreateRoom(socket: TypedSocket, nickname: string): void {
@@ -537,44 +564,16 @@ function handleBid(
   });
 }
 
-// How long after a socket's handshake a sessionless event is treated as the
-// buffered-flush race rather than a dead session. socket.io replays packets
-// buffered while offline from `onconnect()`, i.e. within the same tick as the
-// handshake and well before any human could click, so this is generous.
-const BUFFERED_FLUSH_WINDOW_MS = 5000;
-
 function handleSeeCards(socket: TypedSocket): void {
   const session = roomManager.getSessionBySocketId(socket.id);
   if (!session) {
-    // Two different things arrive here, and only one self-heals.
-    //
-    // Just after the handshake it's the buffered-packet race: socket.io flushes
-    // packets buffered while offline before the 'connect' listener emits
-    // player:reconnect, so a See Cards click made around the disconnect lands
-    // with no session attached yet. player:reconnect re-asserts the decision
-    // via `viewedRound` moments later, so an error here would be a bogus
-    // "Session not found" toast in the middle of an otherwise clean reconnect.
-    //
-    // Later than that, the session is genuinely gone — grace-period expiry, a
-    // server restart, or the reconnect emit never firing at all. Nothing
-    // recovers it, and the client has already revealed the hand locally, so
-    // staying silent would leave the player to discover the dead session when
-    // a later bid fails. Those callers still get the error.
-    const withinFlushWindow =
-      Date.now() - socket.handshake.issued < BUFFERED_FLUSH_WINDOW_MS;
-    console.warn(
-      `[seat] see-cards with no session socket=${socket.id} age=${Date.now() - socket.handshake.issued}ms ${
-        withinFlushWindow
-          ? '(pre-reconnect flush, suppressed)'
-          : '(dead session, reported)'
-      }`
+    console.error(
+      `[socket] SESSION_NOT_FOUND in handleSeeCards socket=${socket.id}`
     );
-    if (!withinFlushWindow) {
-      socket.emit('error', {
-        code: 'SESSION_NOT_FOUND',
-        message: 'Session not found',
-      });
-    }
+    socket.emit('error', {
+      code: 'SESSION_NOT_FOUND',
+      message: 'Session not found',
+    });
     return;
   }
 
@@ -860,10 +859,8 @@ function handleReconnect(
 
   // Recover a See Cards decision the server never recorded. `game:see-cards`
   // is fire-and-forget, so it is lost when the socket is already half-open at
-  // click time, and it is rejected with SESSION_NOT_FOUND when socket.io
-  // flushes it as a buffered packet on the new socket — which happens *before*
-  // the 'connect' listener emits this player:reconnect. Either way the seat
-  // would be handed back a face-down hand and a Bid Blind Nil it had already
+  // click time. (A click buffered while offline does arrive, because
+  // attachHandshakeSession runs ahead of it.) Without this the seat would be handed back a face-down hand and a Bid Blind Nil it had already
   // forfeited. The client's claim is only honored for the round actually in
   // progress, and only ever sets the flag: a client can't clear a decision the
   // server has already recorded, so the worst a bad payload can do is forfeit

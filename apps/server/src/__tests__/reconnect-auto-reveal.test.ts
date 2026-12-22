@@ -9,15 +9,7 @@ import type {
 } from '@spades/shared';
 import { Server } from 'socket.io';
 import { io as ioClient, type Socket as ClientSocket } from 'socket.io-client';
-import {
-  describe,
-  it,
-  expect,
-  beforeAll,
-  afterAll,
-  afterEach,
-  vi,
-} from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { setupSocketHandlers } from '../socket/handler.js';
 
 // Regression tests for issue #230: the reconnect path (`player:reconnect` →
@@ -299,71 +291,29 @@ describe('reconnect autoReveal decision', { timeout: 30000 }, () => {
       expect(result.autoReveal).toBe(true);
     });
 
-    it('recovers when see-cards arrives ahead of the session, as a buffered packet', async () => {
+    it('records the recovered decision for later reconnects', async () => {
       const { roomId, players, biddingState } = await setupBiddingRoom();
       const idle = players.find(
         (p) => p.position !== biddingState.currentPlayerPosition
       )!;
       idle.client.disconnect();
-
-      // socket.io flushes packets buffered while offline before running the
-      // 'connect' listener, so a see-cards click made around the disconnect
-      // reaches the server on a socket that has no session attached yet.
-      const client = await connect();
-      const success = waitFor<ReconnectSuccess>(client, 'reconnect:success');
-      client.emit('game:see-cards');
-      client.emit('player:reconnect', {
-        sessionToken: idle.sessionToken,
+      await reconnectFresh(
         roomId,
-        viewedRound: biddingState.currentRound!.roundNumber,
-      });
+        idle.sessionToken,
+        biddingState.currentRound!.roundNumber
+      );
 
-      const result = await success;
-      expect(result.autoReveal).toBe(true);
-      // The recovery is recorded server-side, not just answered once: a later
-      // reconnect (or a Replace into this seat) sees the decision too.
-      client.disconnect();
+      // Recorded server-side, not just answered once: a later reconnect (or a
+      // Replace into this seat) sees the decision without the claim.
       const again = await reconnectFresh(roomId, idle.sessionToken);
       expect(again.autoReveal).toBe(true);
     });
 
-    // handleSeeCards answers a sessionless caller differently depending on how
-    // long the socket has been up. Right after the handshake it's the buffered
-    // flush above, which player:reconnect heals moments later — an error there
-    // is a bogus toast mid-reconnect. Later, the session is genuinely dead and
-    // nothing recovers it, so the player has to be told.
-    it('stays silent for a sessionless see-cards right after connecting', async () => {
-      const client = await connect();
-      const errored = waitFor<{ code: string }>(client, 'error').then(
-        () => 'error' as const
-      );
-      client.emit('game:see-cards');
-      const outcome = await Promise.race([
-        errored,
-        new Promise<'silent'>((resolve) =>
-          setTimeout(() => resolve('silent'), 300)
-        ),
-      ]);
-      expect(outcome).toBe('silent');
-    });
-
-    it('reports a sessionless see-cards on a long-lived socket', async () => {
+    it('reports a see-cards from a socket with no session', async () => {
       const client = await connect();
       const errored = waitFor<{ code: string }>(client, 'error');
-      // Push the apparent socket age past the buffered-flush window. Scoped as
-      // tightly as possible around the emit so socket.io's own timers are
-      // unaffected.
-      const realNow = Date.now.bind(Date);
-      const spy = vi
-        .spyOn(Date, 'now')
-        .mockImplementation(() => realNow() + 60_000);
-      try {
-        client.emit('game:see-cards');
-        const err = await errored;
-        expect(err.code).toBe('SESSION_NOT_FOUND');
-      } finally {
-        spy.mockRestore();
-      }
+      client.emit('game:see-cards');
+      expect((await errored).code).toBe('SESSION_NOT_FOUND');
     });
 
     it('ignores a viewedRound naming a different round', async () => {
@@ -415,5 +365,101 @@ describe('reconnect autoReveal decision', { timeout: 30000 }, () => {
       const result = await reconnectFresh(roomId, idle.sessionToken);
       expect(result.autoReveal).toBe(true);
     });
+  });
+
+  // Issue #353: socket.io-client flushes packets buffered while offline before
+  // it fires 'connect', so they reach the server ahead of player:reconnect. The
+  // session token in the handshake is what lets them find their session.
+  describe('events buffered while offline', () => {
+    /**
+     * Drop `player`'s connection, emit while offline so socket.io buffers the
+     * event, then let it reconnect the way the real client does.
+     */
+    async function emitWhileOffline(
+      player: TestPlayer,
+      roomId: string,
+      auth: Record<string, unknown>,
+      event: string,
+      payload?: unknown
+    ): Promise<{ result: ReconnectSuccess; errors: string[] }> {
+      const { client } = player;
+      const errors: string[] = [];
+      client.on('error', ({ code }: { code: string }) => errors.push(code));
+      client.auth = auth;
+      client.on('connect', () => {
+        client.emit('player:reconnect', {
+          sessionToken: player.sessionToken,
+          roomId,
+        });
+      });
+      const success = waitFor<ReconnectSuccess>(client, 'reconnect:success');
+
+      client.disconnect();
+      client.emit(event, payload);
+      expect(client.sendBuffer).toHaveLength(1);
+      client.connect();
+
+      return { result: await success, errors };
+    }
+
+    it('applies a buffered bid', async () => {
+      const { roomId, players, biddingState } = await setupBiddingRoom();
+      const bidder = playerAt(players, biddingState.currentPlayerPosition);
+      const bid = allowedBid(biddingState);
+
+      const { result, errors } = await emitWhileOffline(
+        bidder,
+        roomId,
+        { sessionToken: bidder.sessionToken },
+        'game:bid',
+        { bid, isNil: false, isBlindNil: false }
+      );
+
+      expect(errors).toEqual([]);
+      expect(result.state.currentRound!.bids).toEqual([
+        expect.objectContaining({ bid }),
+      ]);
+      expect(result.state.currentPlayerPosition).not.toBe(bidder.position);
+    });
+
+    it('records a buffered See Cards without needing viewedRound', async () => {
+      const { roomId, players, biddingState } = await setupBiddingRoom();
+      const idle = players.find(
+        (p) => p.position !== biddingState.currentPlayerPosition
+      )!;
+
+      const { result, errors } = await emitWhileOffline(
+        idle,
+        roomId,
+        { sessionToken: idle.sessionToken },
+        'game:see-cards'
+      );
+
+      expect(errors).toEqual([]);
+      expect(result.autoReveal).toBe(true);
+    });
+
+    it.each([
+      ['missing', {}],
+      ['malformed', { sessionToken: { not: 'a string' } }],
+      ['unknown', { sessionToken: 'no-such-session' }],
+    ])(
+      'attaches nothing for a %s handshake token, and player:reconnect still works',
+      async (_label, auth) => {
+        const { roomId, players, biddingState } = await setupBiddingRoom();
+        const bidder = playerAt(players, biddingState.currentPlayerPosition);
+
+        const { result, errors } = await emitWhileOffline(
+          bidder,
+          roomId,
+          auth,
+          'game:bid',
+          { bid: allowedBid(biddingState), isNil: false, isBlindNil: false }
+        );
+
+        expect(errors).toEqual(['SESSION_NOT_FOUND']);
+        expect(result.state.currentRound!.bids).toEqual([]);
+      }
+    );
   });
 });

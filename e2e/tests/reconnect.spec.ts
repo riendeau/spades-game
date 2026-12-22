@@ -97,9 +97,7 @@ test.describe('Reconnect card reveal', () => {
 
   // The client re-asserts its See Cards decision as `viewedRound` on every
   // player:reconnect, so the server can recover a `game:see-cards` that never
-  // arrived (lost on a half-open socket, or flushed as a buffered packet
-  // before player:reconnect attached a session — socket.io emits buffered
-  // packets ahead of the 'connect' listener). Without it the seat comes back
+  // arrived (lost on a half-open socket). Without it the seat comes back
   // face-down with a Bid Blind Nil it had already forfeited.
   //
   // This asserts the client half: the decision is persisted, survives a full
@@ -146,6 +144,43 @@ test.describe('Reconnect card reveal', () => {
     await expect(
       bidder.getByRole('button', { name: 'Bid Blind Nil' })
     ).not.toBeVisible();
+  });
+});
+
+// Regression test for issue #353: socket.io flushes packets buffered while
+// offline before 'connect' fires, so before player:reconnect. The client has to
+// send its session token in the handshake or the server drops them.
+test.describe('Events buffered while offline', () => {
+  test('a bid submitted as the connection drops still counts', async ({
+    fourPlayerBidding,
+  }) => {
+    const { players } = fourPlayerBidding;
+    const bidder = await findCurrentBidder(players);
+
+    await bidder.getByRole('button', { name: 'See Cards' }).click();
+    await bidder.getByRole('button', { name: '3', exact: true }).click();
+    const submit = bidder.getByRole('button', { name: 'Submit Bid' });
+    await expect(submit).toBeEnabled();
+
+    const reconnected = bidder.waitForEvent('console', {
+      predicate: (msg) => msg.text().includes('[game] reconnect:success'),
+      timeout: 15000,
+    });
+    // Drop and click must share one task: once React re-renders, the table is
+    // replaced by "Connecting..." and there is no button left to click. That
+    // rules out Playwright's own click() here.
+    await submit.evaluate((button: HTMLButtonElement) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).__blipSocket();
+      button.click();
+    });
+    await reconnected;
+
+    // Anchored: a plain 'Your bid:' also matches "Select your bid:", which is
+    // what shows when the bid was dropped.
+    await expect(bidder.getByText(/^Your bid:/)).toBeVisible({
+      timeout: 15000,
+    });
   });
 });
 
