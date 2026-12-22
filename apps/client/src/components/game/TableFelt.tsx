@@ -1,7 +1,7 @@
 import React from 'react';
 import { HOLIDAY_THEME } from '../../holiday';
 import { TABLE_BACKGROUND } from '../../styles/colors';
-import { SantaHat } from '../holiday/SantaHat';
+import { SantaHat, SantaHatCutout } from '../holiday/SantaHat';
 import { TableDecorations } from '../holiday/TableDecorations';
 
 const SPADE_PATH =
@@ -67,6 +67,13 @@ export function TableFelt({ compact }: { compact: boolean }) {
   );
 }
 
+// Watermark hat placement in px, relative to the spade. `left` centers the brim,
+// not the pom-pom, on the spade.
+const HAT = { left: 48, top: -62, width: 130 };
+// The spade is drawn at 2.2px per unit, the hat at width / 60.
+const SPADE_SCALE = 2.2;
+const HAT_IN_SPADE_UNITS = `translate(${HAT.left / SPADE_SCALE} ${HAT.top / SPADE_SCALE}) scale(${HAT.width / 60 / SPADE_SCALE})`;
+
 export function TableWatermark() {
   return (
     <div
@@ -85,15 +92,25 @@ export function TableWatermark() {
         fill="rgba(255, 255, 255, 0.8)"
         style={{ opacity: 0.05, display: 'block' }}
       >
-        <path d={SPADE_PATH} />
+        {HOLIDAY_THEME && (
+          // The hat is translucent, so the spade behind it has to be cut away
+          <mask id="watermark-hat-cutout">
+            <rect width="100" height="120" fill="#fff" />
+            <SantaHatCutout transform={HAT_IN_SPADE_UNITS} />
+          </mask>
+        )}
+        <path
+          d={SPADE_PATH}
+          mask={HOLIDAY_THEME ? 'url(#watermark-hat-cutout)' : undefined}
+        />
       </svg>
       {HOLIDAY_THEME && (
         <SantaHat
-          width={130}
+          width={HAT.width}
           style={{
             position: 'absolute',
-            top: '-62px',
-            left: '48px', // centers the brim, not the pom-pom, on the spade
+            top: `${HAT.top}px`,
+            left: `${HAT.left}px`,
             opacity: 0.16,
           }}
         />
