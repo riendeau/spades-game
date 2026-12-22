@@ -18,7 +18,9 @@ export const authRouter: express.Router = express.Router();
 authRouter.use(
   rateLimit({
     windowMs: 15 * 60 * 1000,
-    limit: 300,
+    // Per IP. Outside production every client is localhost, and one full E2E run
+    // makes about 300 requests.
+    limit: process.env.NODE_ENV === 'production' ? 300 : 10_000,
     standardHeaders: true,
     legacyHeaders: false,
   })
