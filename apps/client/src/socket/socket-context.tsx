@@ -2,8 +2,11 @@ import type {
   ClientToServerEvents,
   ServerToClientEvents,
 } from '@spades/shared';
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import type React from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import { currentSession } from '../store/game-store';
+import { isAutoJoinTab } from './auto-join';
 import { emitDebug, flushDebugBuffer } from './debug';
 
 type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -31,6 +34,20 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       reconnection: true,
       reconnectionAttempts: 10,
       reconnectionDelay: 1000,
+      // Lets the server attach our session before it processes any packet.
+      // socket.io flushes packets buffered while offline *before* it fires
+      // 'connect', so they arrive ahead of player:reconnect. A function, not an
+      // object: it is re-evaluated on every (re)connect, and there is no
+      // session yet when the socket is first created.
+      auth: (cb) => {
+        // Checked here because use-game's clearSession() for these tabs runs
+        // only once LoginGate lets App mount, which can be after we connect.
+        cb(
+          isAutoJoinTab()
+            ? {}
+            : { sessionToken: currentSession()?.sessionToken }
+        );
+      },
     });
 
     newSocket.on('connect', () => {

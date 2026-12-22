@@ -90,6 +90,9 @@ export class RoomManager {
       const existingSession = this.sessions.get(existingToken);
       if (existingSession) {
         existingSession.socketId = null;
+        // No socket will ever report this session's disconnect now, so start
+        // its grace period here or it would never expire.
+        existingSession.disconnectedAt ??= Date.now();
       }
     }
 
@@ -155,6 +158,19 @@ export class RoomManager {
         `[session] updateSessionSocket: token=${sessionToken.slice(0, 8)}… NOT FOUND in sessions map`
       );
     }
+  }
+
+  /**
+   * Attach a socket to a session before the client has confirmed it with
+   * player:reconnect. The session still counts as disconnected, so its grace
+   * period keeps running (or starts) and it expires if that never comes.
+   */
+  attachUnconfirmedSocket(sessionToken: string, socketId: string): void {
+    const session = this.sessions.get(sessionToken);
+    if (!session) return;
+    const disconnectedAt = session.disconnectedAt ?? Date.now();
+    this.updateSessionSocket(sessionToken, socketId);
+    session.disconnectedAt = disconnectedAt;
   }
 
   markSessionDisconnected(socketId: string): PlayerSession | undefined {

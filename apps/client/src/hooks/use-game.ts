@@ -1,5 +1,6 @@
 import type { Card, PlayerId, Position } from '@spades/shared';
 import { useEffect, useCallback, useRef } from 'react';
+import { isAutoJoinTab } from '../socket/auto-join';
 import { emitDebug } from '../socket/debug';
 import { useSocket } from '../socket/socket-context';
 import {
@@ -239,9 +240,7 @@ export function useGame() {
   useEffect(() => {
     if (!socket) return;
 
-    const params = new URLSearchParams(window.location.search);
-    const isAutoJoin = params.get('autoName') !== null;
-    if (isAutoJoin) {
+    if (isAutoJoinTab()) {
       clearSession();
       useGameStore.getState().clearRestoringSession();
       emitDebug(socket, 'reconnect-skip', 'auto-join');
