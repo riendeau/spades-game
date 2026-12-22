@@ -2,7 +2,7 @@ import type { Position } from '@spades/shared';
 import React from 'react';
 import { useIsMobile } from '../../hooks/use-is-mobile';
 import type { AvailableSeat } from '../../store/game-store';
-import { TEAM_COLORS, TEAM_RGB } from '../../styles/colors';
+import { PAGE_COLOR, TEAM_COLORS, TEAM_RGB } from '../../styles/colors';
 import { Button } from '../ui/Button';
 
 const POSITION_LABELS: Record<Position, string> = {
@@ -35,7 +35,7 @@ export function SeatSelection({
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#1a472a',
+        backgroundColor: PAGE_COLOR,
         color: '#fff',
         padding: isMobile ? '16px' : '32px',
       }}

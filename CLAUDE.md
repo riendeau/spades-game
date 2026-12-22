@@ -220,6 +220,16 @@ Score-triggered celebrations declared in `packages/mods/src/rules/score-effects.
 - **`gameState.teamNames` is effectively always populated once a game starts** — `generateTeamNamesForRoom` (`handler.ts`) calls `setTeamNames()` on both paths, substituting the literal `'Team 1'`/`'Team 2'` when `generateTeamNames` returns null (which is always locally, with no `ANTHROPIC_API_KEY`). So a "fall back to the players' nicknames when there's no team name" branch reads as sensible but is dead code; render `teamNames?.[teamId] ?? 'Team N'` like `RoundSummaryModal` and `GameEndModal` do.
 - **Generated names are much longer than nicknames.** Anything sized for a nickname (fixed large `fontSize`, `whiteSpace: nowrap`) will overflow a phone once a real team name lands — `clamp()` the font and padding and let the text wrap.
 
+### Holiday Theme (`holiday.ts`, `components/holiday/`)
+
+A cosmetic Christmas look that turns itself on from December 1 through January 1 every year (`isHolidaySeason()` in `packages/shared/src/holiday.ts`). It doesn't use the mod system: the client never reads theme mods.
+
+- **Client**: `HOLIDAY_THEME` is decided once per page load. `?holiday=on` / `?holiday=off` overrides the calendar and is remembered for that tab. Team colors and page/table backgrounds switch in `styles/colors.ts`, so use `PAGE_BACKGROUND` / `PAGE_COLOR` / `TABLE_BACKGROUND` rather than hard-coding the green.
+- **Server**: the team-name and game-summary prompts gain a festive line in season. The URL override doesn't affect them.
+- **The look of dev, E2E runs and screenshots depends on the date.** A test that asserts on colors or decorations must pin it with `?holiday=`.
+- **Keep animation off the game table.** Snow is limited to the lobby screens, and table decorations are static SVG background images, for the WebKit repaint reason above.
+- **Player badges are `position: relative`** (they anchor the dealer hat), so `GameTable`'s center panel needs its `zIndex: 1` to stay above the side badges it overlaps on phones. Without it a badge swallows clicks on the bidding buttons.
+
 ### Mobile Responsiveness
 
 - **`useIsMobile` hook** (`apps/client/src/hooks/use-is-mobile.ts`): Returns `true` when `width < 768` **OR** `height < 500`. The height check is critical — landscape-orientation phones have wide viewports (>768px) but short ones (~375px), so a width-only check misses them entirely.

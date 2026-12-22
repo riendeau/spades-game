@@ -4,8 +4,10 @@ import { App } from './App';
 import { LoginGate } from './components/auth/LoginGate';
 import { MobilePreview } from './components/dev/MobilePreview';
 import { StatsPage } from './components/stats/StatsPage';
+import { HOLIDAY_THEME } from './holiday';
 import { preloadCardImages } from './preload-cards';
 import { SocketProvider } from './socket/socket-context';
+import { PAGE_COLOR } from './styles/colors';
 
 preloadCardImages();
 
@@ -42,6 +44,12 @@ style.textContent = `
   }
 `;
 document.head.appendChild(style);
+
+if (HOLIDAY_THEME) {
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', PAGE_COLOR);
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

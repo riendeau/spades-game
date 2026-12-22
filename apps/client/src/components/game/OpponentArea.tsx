@@ -1,10 +1,13 @@
 import type { ClientGameState, PlayerId, Position } from '@spades/shared';
-import React, { useEffect, useState } from 'react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
+import { HOLIDAY_THEME } from '../../holiday';
 import {
   TEAM_ACCENT_COLORS,
   TEAM_ACCENT_RGB,
   TEAM_RGB,
 } from '../../styles/colors';
+import { DealerHat } from '../holiday/SantaHat';
 
 const IDLE_TIMEOUT_S = 120; // must match server IDLE_TIMEOUT_MS / 1000
 
@@ -76,6 +79,7 @@ export function OpponentArea({
   const showIdleCountdown = isActiveTurn && idleSeconds >= 30;
 
   const containerStyle: React.CSSProperties = {
+    position: 'relative',
     display: 'flex',
     flexDirection: relativePosition === 'top' ? 'column' : 'row',
     alignItems: 'center',
@@ -103,6 +107,9 @@ export function OpponentArea({
 
   return (
     <div style={containerStyle}>
+      {HOLIDAY_THEME && gameState.dealerPosition === player.position && (
+        <DealerHat compact={compact} />
+      )}
       <div
         style={{
           textAlign: 'center',

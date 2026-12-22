@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { Card, Position } from '@spades/shared';
+import { isHolidaySeason } from '@spades/shared';
 
 const MODEL_HAIKU = 'claude-haiku-5-5';
 const MODEL_SONNET = 'claude-sonnet-5';
@@ -78,6 +79,14 @@ const SUMMARY_STYLES: SummaryStyle[] = [
   },
 ];
 
+// Appended to the Haiku prompts from December 1 through January 1. They only
+// add flavor: format and length rules still come from the base prompts, so the
+// token budgets above hold.
+const HOLIDAY_TEAM_NAMES =
+  '\n\nIt is the Christmas season! Give both team names and the button text a festive Christmas or winter twist (Santa, reindeer, sleigh, snow, eggnog, ugly sweaters...), while still playing on the nicknames.';
+const HOLIDAY_SUMMARY =
+  '\n\nIt is the Christmas season! Stay in the voice described above, but weave in holiday flavor: naughty lists, lumps of coal, sleighs, snow, eggnog and the like. Never let it change the facts of the game.';
+
 let client: Anthropic | null = null;
 
 function getClient(): Anthropic | null {
@@ -140,7 +149,7 @@ export async function generateTeamNames(players: {
       messages: [
         {
           role: 'user',
-          content: `You are naming teams for a Spades card game. Generate one creative, funny team name for each team based on the players' nicknames. Think competitive card table banter — clever wordplay and playful roasting. Keep it PG-13: witty over shocking.
+          content: `You are naming teams for a Spades card game. Generate one creative, funny team name for each team based on the players' nicknames. Think competitive card table banter — clever wordplay and playful roasting. Keep it PG-13: witty over shocking.${isHolidaySeason() ? HOLIDAY_TEAM_NAMES : ''}
 
 Team 1 players: ${team1Names}
 Team 2 players: ${team2Names}
@@ -238,7 +247,7 @@ export async function generateGameSummary(data: {
       messages: [
         {
           role: 'user',
-          content: `${style.intro}
+          content: `${style.intro}${isHolidaySeason() ? HOLIDAY_SUMMARY : ''}
 
 Winner: ${data.teamNames[data.winningTeam]}
 Final score: ${data.teamNames.team1} ${data.finalScores.team1.score} (${data.finalScores.team1.bags} bags) - ${data.teamNames.team2} ${data.finalScores.team2.score} (${data.finalScores.team2.bags} bags)
