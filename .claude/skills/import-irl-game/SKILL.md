@@ -6,7 +6,7 @@ description: Record an in-person (IRL) spades game from a photo of a paper score
 # Import an in-person game
 
 The pipeline: **photo → transcribed JSON → generated SQL → the user runs it against
-prod with `psql`**. Claude has no prod credentials. The user runs the SQL themselves
+prod with `psql`**. Claude has no prod write credentials. The user runs the SQL themselves
 and pastes the output back.
 
 The generator is `apps/server/src/scripts/irl-game-sql.ts`. It validates the
