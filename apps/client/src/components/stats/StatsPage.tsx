@@ -3,19 +3,14 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { BidStats, NilStats } from '../../hooks/use-stats';
 import { useStats } from '../../hooks/use-stats';
-import { PAGE_BACKGROUND } from '../../styles/colors';
+import { SnowyPage } from '../holiday/SnowyPage';
 import { RecentGamesTable } from './RecentGamesTable';
 
 export function StatsPage() {
   const { stats, bidStats, nilStats, loading } = useStats();
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: PAGE_BACKGROUND,
-      }}
-    >
+    <SnowyPage>
       <div
         style={{ maxWidth: '600px', margin: '0 auto', padding: '40px 20px' }}
       >
@@ -278,7 +273,7 @@ export function StatsPage() {
           </>
         )}
       </div>
-    </div>
+    </SnowyPage>
   );
 }
 

@@ -24,9 +24,9 @@ const SNOW_CSS = `
 `;
 
 /**
- * Lobby screens only. The game table repaints constantly and must not carry a
- * full-screen animation. Sits behind the content of an `isolation: isolate`
- * parent.
+ * For the lobby and stats pages, via SnowyPage, whose `isolation: isolate` keeps
+ * the snow behind the content. The game table repaints constantly and must not
+ * carry a full-screen animation.
  */
 export function Snowfall() {
   return (

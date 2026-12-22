@@ -6,11 +6,10 @@ import { EffectsOverlay } from './components/effects/EffectsOverlay';
 import { GameEndModal } from './components/game/GameEndModal';
 import { GameTable } from './components/game/GameTable';
 import { RoundSummaryModal } from './components/game/RoundSummaryModal';
-import { Snowfall } from './components/holiday/Snowfall';
+import { SnowyPage } from './components/holiday/SnowyPage';
 import { JoinRoom } from './components/lobby/JoinRoom';
 import { SeatSelection } from './components/lobby/SeatSelection';
 import { WaitingRoom } from './components/lobby/WaitingRoom';
-import { HOLIDAY_THEME } from './holiday';
 import { useGame } from './hooks/use-game';
 import { preload } from './services/audio';
 import { leaveGameSession, useGameStore } from './store/game-store';
@@ -55,23 +54,6 @@ function StatusScreen({
         </div>
         <div style={{ color: 'rgba(255,255,255,0.5)' }}>{subtitle}</div>
       </div>
-    </div>
-  );
-}
-
-function LobbyScreen({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: PAGE_BACKGROUND,
-        // Contains the snow's negative z-index: above this background, below
-        // the content
-        isolation: 'isolate',
-      }}
-    >
-      {HOLIDAY_THEME && <Snowfall />}
-      {children}
     </div>
   );
 }
@@ -242,7 +224,7 @@ function AppInner() {
   // No room yet - show join/create
   if (!roomId || !gameState) {
     return (
-      <LobbyScreen>
+      <SnowyPage>
         {errorToast}
         <JoinRoom
           onCreateRoom={createRoom}
@@ -250,14 +232,14 @@ function AppInner() {
           initialRoomId={urlRoomId}
           initialNickname={user?.displayName}
         />
-      </LobbyScreen>
+      </SnowyPage>
     );
   }
 
   // Waiting room
   if (gameState.phase === 'waiting' && myPosition !== null) {
     return (
-      <LobbyScreen>
+      <SnowyPage>
         {errorToast}
         <WaitingRoom
           roomId={roomId}
@@ -267,7 +249,7 @@ function AppInner() {
           onLeave={leaveRoom}
           onChangeSeat={changeSeat}
         />
-      </LobbyScreen>
+      </SnowyPage>
     );
   }
 

@@ -226,7 +226,7 @@ A cosmetic Christmas look that turns itself on from December 1 through January 1
 - **Client**: `HOLIDAY_THEME` is decided once per page load. `?holiday=on` / `?holiday=off` overrides the calendar and is remembered for that tab. Team colors and page/table backgrounds switch in `styles/colors.ts`, so use `PAGE_BACKGROUND` / `PAGE_COLOR` / `TABLE_BACKGROUND` rather than hard-coding the green.
 - **Server**: the team-name and game-summary prompts gain a festive line in season. The URL override doesn't affect them.
 - **The look of dev, E2E runs and screenshots depends on the date.** A test that asserts on colors or decorations must pin it with `?holiday=`.
-- **Keep animation off the game table.** Snow is limited to the lobby screens, and table decorations are static SVG background images, for the WebKit repaint reason above.
+- **Keep animation off the game table.** Snow is limited to the lobby and stats pages (`SnowyPage`), and table decorations are static SVG background images, for the WebKit repaint reason above.
 - **Player badges are `position: relative`** (they anchor the dealer hat), so `GameTable`'s center panel needs its `zIndex: 1` to stay above the side badges it overlaps on phones. Without it a badge swallows clicks on the bidding buttons.
 
 ### Mobile Responsiveness
