@@ -20,6 +20,26 @@ test.describe('Holiday theme', () => {
     await expect(page.getByTestId('dealer-hat')).toHaveCount(0);
   });
 
+  test('snows on the lobby and stats pages', async ({ createPlayerPage }) => {
+    const page = await createPlayerPage();
+    const snow = page.getByTestId('snowfall');
+
+    await page.goto('/?holiday=on');
+    await expect(snow).toBeVisible();
+    // The override carries over to other pages in the tab
+    await page.goto('/stats');
+    await expect(
+      page.getByRole('heading', { name: 'Your Stats' })
+    ).toBeVisible();
+    await expect(snow).toBeVisible();
+
+    await page.goto('/stats?holiday=off');
+    await expect(
+      page.getByRole('heading', { name: 'Your Stats' })
+    ).toBeVisible();
+    await expect(snow).toHaveCount(0);
+  });
+
   test('player badges stay behind the bidding panel on a phone', async ({
     fourPlayerBidding,
   }) => {
