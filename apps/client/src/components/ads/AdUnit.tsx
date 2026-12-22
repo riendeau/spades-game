@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import holidayBeefsBanner from '../../assets/beefs-holiday.webp';
 import beefsBanner from '../../assets/beefs.png';
+import { HOLIDAY_THEME } from '../../holiday';
 
 declare global {
   interface Window {
@@ -59,7 +61,7 @@ export function AdUnit({
     return (
       <div style={{ ...style }}>
         <img
-          src={beefsBanner}
+          src={HOLIDAY_THEME ? holidayBeefsBanner : beefsBanner}
           alt="Ad"
           style={{
             width: '100%',
