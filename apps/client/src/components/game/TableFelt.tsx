@@ -93,7 +93,7 @@ export function TableWatermark() {
           style={{
             position: 'absolute',
             top: '-62px',
-            left: '40px',
+            left: '48px', // centers the brim, not the pom-pom, on the spade
             opacity: 0.16,
           }}
         />
