@@ -204,6 +204,15 @@ describe('RoomManager', () => {
       expect(session.userId).toBeNull();
     });
 
+    it('should start the grace period of a session it detaches', () => {
+      const room = rm.createRoom();
+      const old = rm.createSession(room.id, 'p1', 'sock-1');
+      rm.createSession(room.id, 'p2', 'sock-1');
+
+      expect(old.socketId).toBeNull();
+      expect(old.disconnectedAt).not.toBeNull();
+    });
+
     it('should be retrievable by token', () => {
       const room = rm.createRoom();
       const session = rm.createSession(room.id, 'p1', 'sock-1');
@@ -256,6 +265,30 @@ describe('RoomManager', () => {
     it('should no-op for unknown token', () => {
       // Should not throw
       rm.updateSessionSocket('nonexistent-token', 'sock-1');
+    });
+  });
+
+  describe('attachUnconfirmedSocket', () => {
+    it('attaches the socket without restarting a running grace period', () => {
+      const room = rm.createRoom();
+      const session = rm.createSession(room.id, 'p1', 'sock-1');
+      rm.markSessionDisconnected('sock-1');
+      session.disconnectedAt = 1234;
+
+      rm.attachUnconfirmedSocket(session.sessionToken, 'sock-2');
+
+      expect(rm.getSessionBySocketId('sock-2')).toBe(session);
+      expect(session.disconnectedAt).toBe(1234);
+    });
+
+    it('starts the grace period when the old socket was not yet reported gone', () => {
+      const room = rm.createRoom();
+      const session = rm.createSession(room.id, 'p1', 'sock-1');
+
+      rm.attachUnconfirmedSocket(session.sessionToken, 'sock-2');
+
+      expect(session.disconnectedAt).not.toBeNull();
+      expect(rm.getSessionBySocketId('sock-1')).toBeUndefined();
     });
   });
 

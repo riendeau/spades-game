@@ -240,8 +240,9 @@ export function setupSocketHandlers(io: TypedServer): void {
 // (whose 'disconnect' would never fire to release the session again).
 //
 // Only the session is attached here. player:reconnect still follows and does
-// the rest (join the room, mark the seat connected, resync the client), and it
-// reports any failure, so an unusable token is simply ignored.
+// the rest (end the grace period, join the room, mark the seat connected,
+// resync the client), and it reports any failure, so an unusable token is
+// simply ignored.
 function attachHandshakeSession(socket: TypedSocket): void {
   // Client-supplied, so the type is unknown until checked.
   const sessionToken: unknown = socket.handshake.auth.sessionToken;
@@ -255,7 +256,7 @@ function attachHandshakeSession(socket: TypedSocket): void {
     .players.some((p) => p.id === session?.playerId);
   if (!seated) return;
 
-  roomManager.updateSessionSocket(sessionToken, socket.id);
+  roomManager.attachUnconfirmedSocket(sessionToken, socket.id);
 }
 
 function handleCreateRoom(socket: TypedSocket, nickname: string): void {
@@ -860,8 +861,9 @@ function handleReconnect(
   // Recover a See Cards decision the server never recorded. `game:see-cards`
   // is fire-and-forget, so it is lost when the socket is already half-open at
   // click time. (A click buffered while offline does arrive, because
-  // attachHandshakeSession runs ahead of it.) Without this the seat would be handed back a face-down hand and a Bid Blind Nil it had already
-  // forfeited. The client's claim is only honored for the round actually in
+  // attachHandshakeSession runs ahead of it.) Without this the seat would be
+  // handed back a face-down hand and a Bid Blind Nil it had already forfeited.
+  // The client's claim is only honored for the round actually in
   // progress, and only ever sets the flag: a client can't clear a decision the
   // server has already recorded, so the worst a bad payload can do is forfeit
   // the claimant's own Blind Nil.

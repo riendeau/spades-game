@@ -49,6 +49,29 @@ test.describe('Waiting Room', () => {
     expect(found).toBe(true);
   });
 
+  test('auto-ready tabs do not take over the session of the tab that opened them', async ({
+    createPlayerPage,
+  }) => {
+    const opener = await createPlayerPage();
+    await createRoom(opener, 'Alice');
+
+    // The new tabs inherit a copy of the opener's sessionStorage. Hold them at
+    // LoginGate so their sockets connect before App can clear it.
+    await opener.context().route('**/auth/me', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
+    await opener
+      .getByRole('button', { name: /Open 3 Auto-Ready Tabs/ })
+      .click();
+
+    // The opener readies itself once the tabs have joined, which only works if
+    // its session is still its own.
+    await expect(opener.getByText('Waiting Room')).not.toBeVisible({
+      timeout: 20000,
+    });
+  });
+
   test('player can leave the waiting room', async ({ createPlayerPage }) => {
     const p1 = await createPlayerPage();
     await createRoom(p1, 'Alice');

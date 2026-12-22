@@ -6,6 +6,7 @@ import type React from 'react';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { currentSession } from '../store/game-store';
+import { isAutoJoinTab } from './auto-join';
 import { emitDebug, flushDebugBuffer } from './debug';
 
 type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -39,7 +40,13 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
       // object: it is re-evaluated on every (re)connect, and there is no
       // session yet when the socket is first created.
       auth: (cb) => {
-        cb({ sessionToken: currentSession()?.sessionToken });
+        // Checked here because use-game's clearSession() for these tabs runs
+        // only once LoginGate lets App mount, which can be after we connect.
+        cb(
+          isAutoJoinTab()
+            ? {}
+            : { sessionToken: currentSession()?.sessionToken }
+        );
       },
     });
 
