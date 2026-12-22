@@ -7,6 +7,7 @@ import type {
 } from '@spades/shared';
 import { getPlayableCards } from '@spades/shared';
 import React, { useState, useMemo, useEffect } from 'react';
+import { HOLIDAY_THEME } from '../../holiday';
 import { useIsMobile } from '../../hooks/use-is-mobile';
 import {
   TEAM_ACCENT_COLORS,
@@ -16,6 +17,7 @@ import {
 } from '../../styles/colors';
 import { AdUnit } from '../ads/AdUnit';
 import { BiddingPanel } from '../bidding/BiddingPanel';
+import { DealerHat } from '../holiday/SantaHat';
 import { AntiElevenIndicator } from './AntiElevenIndicator';
 import { OpponentArea } from './OpponentArea';
 import { PlayerHand } from './PlayerHand';
@@ -118,7 +120,7 @@ export function GameTable({
         position: 'relative',
       }}
     >
-      <TableFelt />
+      <TableFelt compact={isMobile} />
       {/* Top bar */}
       <div
         style={{
@@ -315,6 +317,8 @@ export function GameTable({
           <div
             style={{
               position: 'absolute',
+              // Above the badges, which overlap this on phones
+              zIndex: 1,
               left: '50%',
               top: '50%',
               transform: 'translate(-50%, -50%)',
@@ -386,6 +390,7 @@ export function GameTable({
           >
             <div
               style={{
+                position: 'relative',
                 display: 'inline-flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -405,6 +410,9 @@ export function GameTable({
                   'background-color 0.2s, border-color 0.2s, box-shadow 0.2s',
               }}
             >
+              {HOLIDAY_THEME && gameState.dealerPosition === myPosition && (
+                <DealerHat compact={isMobile} />
+              )}
               <span
                 style={{
                   fontWeight: 600,

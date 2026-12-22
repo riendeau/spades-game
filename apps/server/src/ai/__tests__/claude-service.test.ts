@@ -172,6 +172,39 @@ describe('generateTeamNames', () => {
   });
 });
 
+describe('holiday flavor', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['2026-12-22T18:00:00Z', true],
+    ['2027-01-15T18:00:00Z', false],
+  ])('at %s: festive prompts = %s', async (now, festive) => {
+    vi.useFakeTimers({ now: new Date(now) });
+    process.env.ANTHROPIC_API_KEY = 'test-key';
+    mockCreate.mockResolvedValue({ content: [{ type: 'text', text: '{}' }] });
+
+    await generateTeamNames({ team1: ['A', 'B'], team2: ['C', 'D'] });
+    await generateGameSummary({
+      winningTeam: 'team1',
+      finalScores: {
+        team1: { score: 500, bags: 0 },
+        team2: { score: 100, bags: 0 },
+      },
+      scoreHistory: [],
+      roundBids: [],
+      players: [],
+      teamNames: { team1: 'X', team2: 'Y' },
+    });
+
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+    for (const [request] of mockCreate.mock.calls) {
+      expect(request.messages[0].content.includes('Christmas')).toBe(festive);
+    }
+  });
+});
+
 describe('generateBidAdvice', () => {
   const sampleHand = [
     { suit: 'spades', rank: 'A' },

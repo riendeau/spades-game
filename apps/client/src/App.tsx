@@ -1,16 +1,20 @@
-import React, { useEffect } from 'react';
+import type React from 'react';
+import { useEffect } from 'react';
 import { LoginGate } from './components/auth/LoginGate';
 import { useUser } from './components/auth/user-context';
 import { EffectsOverlay } from './components/effects/EffectsOverlay';
 import { GameEndModal } from './components/game/GameEndModal';
 import { GameTable } from './components/game/GameTable';
 import { RoundSummaryModal } from './components/game/RoundSummaryModal';
+import { Snowfall } from './components/holiday/Snowfall';
 import { JoinRoom } from './components/lobby/JoinRoom';
 import { SeatSelection } from './components/lobby/SeatSelection';
 import { WaitingRoom } from './components/lobby/WaitingRoom';
+import { HOLIDAY_THEME } from './holiday';
 import { useGame } from './hooks/use-game';
 import { preload } from './services/audio';
 import { leaveGameSession, useGameStore } from './store/game-store';
+import { PAGE_BACKGROUND, PAGE_COLOR } from './styles/colors';
 
 // Leave the current game and land on the join screen. `leaveGameSession` drops
 // the saved session so the fresh page doesn't reconnect straight back into the
@@ -40,8 +44,7 @@ function StatusScreen({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background:
-          'radial-gradient(ellipse at center top, #1e5635 0%, #1a472a 60%, #133a21 100%)',
+        background: PAGE_BACKGROUND,
       }}
     >
       <div style={{ textAlign: 'center' }}>
@@ -52,6 +55,23 @@ function StatusScreen({
         </div>
         <div style={{ color: 'rgba(255,255,255,0.5)' }}>{subtitle}</div>
       </div>
+    </div>
+  );
+}
+
+function LobbyScreen({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      style={{
+        minHeight: '100vh',
+        background: PAGE_BACKGROUND,
+        // Contains the snow's negative z-index: above this background, below
+        // the content
+        isolation: 'isolate',
+      }}
+    >
+      {HOLIDAY_THEME && <Snowfall />}
+      {children}
     </div>
   );
 }
@@ -129,8 +149,7 @@ function AppInner() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background:
-            'radial-gradient(ellipse at center top, #1e5635 0%, #1a472a 60%, #133a21 100%)',
+          background: PAGE_BACKGROUND,
         }}
       >
         <div
@@ -157,7 +176,7 @@ function AppInner() {
               fontSize: '16px',
               fontWeight: 600,
               backgroundColor: '#fff',
-              color: '#1a472a',
+              color: PAGE_COLOR,
               border: 'none',
               borderRadius: '8px',
               cursor: 'pointer',
@@ -223,13 +242,7 @@ function AppInner() {
   // No room yet - show join/create
   if (!roomId || !gameState) {
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          background:
-            'radial-gradient(ellipse at center top, #1e5635 0%, #1a472a 60%, #133a21 100%)',
-        }}
-      >
+      <LobbyScreen>
         {errorToast}
         <JoinRoom
           onCreateRoom={createRoom}
@@ -237,20 +250,14 @@ function AppInner() {
           initialRoomId={urlRoomId}
           initialNickname={user?.displayName}
         />
-      </div>
+      </LobbyScreen>
     );
   }
 
   // Waiting room
   if (gameState.phase === 'waiting' && myPosition !== null) {
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          background:
-            'radial-gradient(ellipse at center top, #1e5635 0%, #1a472a 60%, #133a21 100%)',
-        }}
-      >
+      <LobbyScreen>
         {errorToast}
         <WaitingRoom
           roomId={roomId}
@@ -260,7 +267,7 @@ function AppInner() {
           onLeave={leaveRoom}
           onChangeSeat={changeSeat}
         />
-      </div>
+      </LobbyScreen>
     );
   }
 

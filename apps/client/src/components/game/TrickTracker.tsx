@@ -1,6 +1,8 @@
 import type { ClientGameState } from '@spades/shared';
-import React from 'react';
+import type React from 'react';
+import { HOLIDAY_THEME } from '../../holiday';
 import { TEAM1_COLOR, TEAM2_COLOR } from '../../styles/colors';
+import { Ornament } from '../holiday/Ornament';
 import {
   computeDotStates,
   extractTrickTrackerData,
@@ -162,6 +164,9 @@ export function TrickTracker({
       {dotStates.map((state, i) => {
         const cx = pad + r + i * (dotDiameter + gap);
         const cy = pad + r;
+        if (HOLIDAY_THEME) {
+          return <Ornament key={i} state={state} r={r} cx={cx} cy={cy} />;
+        }
         return renderDot(state, i, r, cx, cy);
       })}
     </svg>

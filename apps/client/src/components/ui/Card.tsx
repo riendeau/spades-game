@@ -1,6 +1,8 @@
 import type { Card as CardType } from '@spades/shared';
 import React, { useCallback, useState } from 'react';
+import { HOLIDAY_THEME } from '../../holiday';
 import { getCardImageUrl, preloadedCardUrls } from '../../preload-cards';
+import { GiftCardBack } from '../holiday/GiftCardBack';
 
 export const CARD_WIDTH = { small: 50, normal: 110 } as const;
 export const CARD_HEIGHT = { small: 75, normal: 160 } as const;
@@ -65,7 +67,17 @@ export function Card({
   );
 }
 
-export function CardBack({ small }: { small?: boolean }) {
+export function CardBack({ small, index }: { small?: boolean; index: number }) {
+  if (HOLIDAY_THEME) {
+    return (
+      <GiftCardBack
+        width={small ? CARD_WIDTH.small : CARD_WIDTH.normal}
+        height={small ? CARD_HEIGHT.small : CARD_HEIGHT.normal}
+        index={index}
+      />
+    );
+  }
+
   return (
     <div
       style={{

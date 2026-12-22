@@ -1,3 +1,5 @@
+import { HOLIDAY_THEME } from '../holiday';
+
 function hexToRgbTuple(hex: string): [number, number, number] {
   const r = parseInt(hex.slice(1, 3), 16);
   const g = parseInt(hex.slice(3, 5), 16);
@@ -79,10 +81,10 @@ export function brightenForAccent(hex: string): string {
   return rgbToHex(r2, g2, b2);
 }
 
-export const TEAM1_COLOR = '#861F41';
+export const TEAM1_COLOR = HOLIDAY_THEME ? '#B3202A' : '#861F41';
 const TEAM1_RGB = hexToRgb(TEAM1_COLOR);
 
-export const TEAM2_COLOR = '#E5751F';
+export const TEAM2_COLOR = HOLIDAY_THEME ? '#1E7B3A' : '#E5751F';
 const TEAM2_RGB = hexToRgb(TEAM2_COLOR);
 
 const TEAM1_ACCENT = brightenForAccent(TEAM1_COLOR);
@@ -107,3 +109,14 @@ export const TEAM_ACCENT_RGB: Record<'team1' | 'team2', string> = {
   team1: hexToRgb(TEAM1_ACCENT),
   team2: hexToRgb(TEAM2_ACCENT),
 };
+
+/** Flat page color behind every non-table screen. */
+export const PAGE_COLOR = HOLIDAY_THEME ? '#16305a' : '#1a472a';
+
+export const PAGE_BACKGROUND = HOLIDAY_THEME
+  ? `radial-gradient(ellipse at center top, #23477c 0%, ${PAGE_COLOR} 60%, #0c1c38 100%)`
+  : `radial-gradient(ellipse at center top, #1e5635 0%, ${PAGE_COLOR} 60%, #133a21 100%)`;
+
+export const TABLE_BACKGROUND = HOLIDAY_THEME
+  ? 'radial-gradient(ellipse 80% 70% at 50% 45%, #25497d 0%, #16305a 40%, #0a1833 100%)'
+  : 'radial-gradient(ellipse 80% 70% at 50% 45%, #1e5c35 0%, #1a472a 40%, #0f2d1a 100%)';

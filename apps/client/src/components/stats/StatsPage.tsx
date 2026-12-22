@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { BidStats, NilStats } from '../../hooks/use-stats';
 import { useStats } from '../../hooks/use-stats';
+import { PAGE_BACKGROUND } from '../../styles/colors';
 import { RecentGamesTable } from './RecentGamesTable';
 
 export function StatsPage() {
@@ -12,8 +13,7 @@ export function StatsPage() {
     <div
       style={{
         minHeight: '100vh',
-        background:
-          'radial-gradient(ellipse at center top, #1e5635 0%, #1a472a 60%, #133a21 100%)',
+        background: PAGE_BACKGROUND,
       }}
     >
       <div

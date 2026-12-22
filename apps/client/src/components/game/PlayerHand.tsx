@@ -75,7 +75,7 @@ export function PlayerHand({
             }}
           >
             {faceDown ? (
-              <CardBack small={compact} />
+              <CardBack small={compact} index={idx} />
             ) : (
               <Card
                 card={card}
