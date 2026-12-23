@@ -20,6 +20,7 @@ import {
   generateTeamNames,
   generateGameSummary,
 } from '../ai/claude-service.js';
+import { nextDevPictureUrl } from '../auth/dev-picture.js';
 import { insertGameResult } from '../db/game-results.js';
 import { IdleTimerManager } from '../rooms/idle-timer.js';
 import { roomManager, type Room } from '../rooms/room-manager.js';
@@ -72,7 +73,11 @@ function getUserId(socket: TypedSocket): string | null {
 }
 
 function getUserPictureUrl(socket: TypedSocket): string | null {
-  return (socket.request as Request).user?.pictureUrl ?? null;
+  const { user } = socket.request as Request;
+  if (!user && process.env.NODE_ENV !== 'production') {
+    return nextDevPictureUrl();
+  }
+  return user?.pictureUrl ?? null;
 }
 
 function validateNickname(nickname: unknown): string | null {
