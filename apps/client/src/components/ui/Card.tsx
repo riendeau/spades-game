@@ -1,5 +1,5 @@
 import type { Card as CardType } from '@spades/shared';
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { HOLIDAY_THEME } from '../../holiday';
 import { getCardImageUrl, preloadedCardUrls } from '../../preload-cards';
 import { GiftCardBack } from '../holiday/GiftCardBack';

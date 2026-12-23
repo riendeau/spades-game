@@ -1,5 +1,4 @@
 import type { RoundSummary, ClientGameState } from '@spades/shared';
-import React from 'react';
 import { TEAM_COLORS } from '../../styles/colors';
 import { Button } from '../ui/Button';
 

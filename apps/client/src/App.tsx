@@ -1,4 +1,3 @@
-import type React from 'react';
 import { useEffect } from 'react';
 import { LoginGate } from './components/auth/LoginGate';
 import { useUser } from './components/auth/user-context';

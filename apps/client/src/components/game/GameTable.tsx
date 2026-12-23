@@ -6,7 +6,7 @@ import type {
   ScoreHistoryEntry,
 } from '@spades/shared';
 import { getPlayableCards } from '@spades/shared';
-import React, { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { HOLIDAY_THEME } from '../../holiday';
 import { useIsMobile } from '../../hooks/use-is-mobile';
 import {

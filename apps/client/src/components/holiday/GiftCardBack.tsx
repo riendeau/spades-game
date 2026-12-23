@@ -1,5 +1,3 @@
-import React from 'react';
-
 const PAPERS = [
   { paper: '#b3202a', stripe: '#c93640', ribbon: '#f5d27a', edge: '#7f121b' },
   { paper: '#1b6e38', stripe: '#268548', ribbon: '#f3f4f6', edge: '#0f4a24' },

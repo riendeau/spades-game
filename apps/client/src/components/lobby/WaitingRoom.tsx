@@ -1,5 +1,5 @@
 import type { ClientGameState, Position } from '@spades/shared';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useIsMobile } from '../../hooks/use-is-mobile';
 import { useRecentGames } from '../../hooks/use-stats';
 import { TEAM_COLORS } from '../../styles/colors';

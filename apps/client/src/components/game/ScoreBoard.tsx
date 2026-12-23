@@ -1,5 +1,4 @@
 import type { ClientGameState } from '@spades/shared';
-import React from 'react';
 import { TEAM1_COLOR, TEAM2_COLOR } from '../../styles/colors';
 import { TrickTracker } from './TrickTracker';
 

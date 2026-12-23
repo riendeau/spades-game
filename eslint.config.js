@@ -42,7 +42,7 @@ export default tseslint.config(
     },
     rules: {
       '@typescript-eslint/no-unused-vars': [
-        'warn', // Downgrade to warning instead of error
+        'error',
         {
           argsIgnorePattern: '^_',
           varsIgnorePattern: '^_',
@@ -65,7 +65,7 @@ export default tseslint.config(
       ],
       '@typescript-eslint/prefer-nullish-coalescing': 'warn', // Downgrade to warning
       '@typescript-eslint/prefer-regexp-exec': 'warn', // Downgrade to warning
-      '@typescript-eslint/no-floating-promises': 'warn', // Downgrade to warning
+      '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-unsafe-assignment': 'warn', // Downgrade to warning
       '@typescript-eslint/no-unsafe-argument': 'warn', // Downgrade to warning
       '@typescript-eslint/no-unsafe-member-access': 'warn', // Downgrade to warning
@@ -138,7 +138,6 @@ export default tseslint.config(
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
-      '@typescript-eslint/no-unused-vars': 'warn', // Relax for test files
     },
   },
 

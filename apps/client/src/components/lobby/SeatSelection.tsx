@@ -1,5 +1,4 @@
 import type { Position } from '@spades/shared';
-import React from 'react';
 import { useIsMobile } from '../../hooks/use-is-mobile';
 import type { AvailableSeat } from '../../store/game-store';
 import { PAGE_COLOR, TEAM_COLORS, TEAM_RGB } from '../../styles/colors';
