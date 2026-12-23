@@ -3,6 +3,7 @@ import { createServer } from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type {
+  BidAdviceResult,
   ClientToServerEvents,
   ServerToClientEvents,
 } from '@spades/shared';
@@ -139,7 +140,8 @@ if (isProd && oauthConfigured) {
   );
 }
 const passportInit = passport.initialize();
-const passportSession = passport.session();
+// @types/passport returns `any` here.
+const passportSession = passport.session() as express.RequestHandler;
 app.use(passportInit);
 app.use(passportSession);
 
@@ -296,7 +298,7 @@ app.post(`${BASE_PATH}api/bid-advice`, (req, res) => {
         return;
       }
 
-      res.json(result);
+      res.json(result satisfies BidAdviceResult);
     } catch (err) {
       console.error('[api] /api/bid-advice error:', err);
       res.status(500).json({ error: 'Internal server error' });

@@ -49,11 +49,11 @@ authRouter.get('/google', (req, res, next) => {
     req.session.returnTo = returnTo;
   }
 
-  passport.authenticate('google', { scope: ['profile', 'email'] })(
-    req,
-    res,
-    next
-  );
+  // @types/passport types the returned middleware as `any`.
+  const authenticate = passport.authenticate('google', {
+    scope: ['profile', 'email'],
+  }) as express.RequestHandler;
+  void authenticate(req, res, next);
 });
 
 // OAuth callback
@@ -67,20 +67,20 @@ authRouter.get('/google/callback', (req, res, _next) => {
   // fixation, which discards everything we stored before the OAuth redirect.
   // Reading it here, before passport.authenticate runs, preserves it.
   const returnTo = req.session.returnTo;
-  passport.authenticate('google', { failureMessage: true, session: true })(
-    req,
-    res,
-    () => {
-      // Check if the failure was due to allowlist rejection
-      const messages = req.session.messages;
-      if (messages?.includes('not_allowed')) {
-        req.session.messages = [];
-        res.redirect('/?error=not_allowed');
-        return;
-      }
-      res.redirect(returnTo ?? '/');
+  const authenticate = passport.authenticate('google', {
+    failureMessage: true,
+    session: true,
+  }) as express.RequestHandler;
+  void authenticate(req, res, () => {
+    // Check if the failure was due to allowlist rejection
+    const messages = req.session.messages;
+    if (messages?.includes('not_allowed')) {
+      req.session.messages = [];
+      res.redirect('/?error=not_allowed');
+      return;
     }
-  );
+    res.redirect(returnTo ?? '/');
+  });
 });
 
 // Logout

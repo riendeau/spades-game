@@ -1,4 +1,8 @@
-import type { ClientGameState, Position } from '@spades/shared';
+import type {
+  BidAdviceResult,
+  ClientGameState,
+  Position,
+} from '@spades/shared';
 import { getPartnerPosition } from '@spades/shared';
 import { useRef, useState } from 'react';
 import { useGameStore } from '../../store/game-store';
@@ -28,10 +32,7 @@ export function BiddingPanel({
   const [adviceUsed, setAdviceUsed] = useState(false);
   const [anchorY, setAnchorY] = useState<number | undefined>(undefined);
   const [adviceLoading, setAdviceLoading] = useState(false);
-  const [adviceData, setAdviceData] = useState<{
-    recommendedBid: number;
-    analysis: string;
-  } | null>(null);
+  const [adviceData, setAdviceData] = useState<BidAdviceResult | null>(null);
   const [adviceError, setAdviceError] = useState<string | null>(null);
   const roomId = useGameStore((s) => s.roomId);
   const sessionToken = useGameStore((s) => s.sessionToken);
@@ -50,11 +51,11 @@ export function BiddingPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ roomId, sessionToken }),
       });
-      const body = await res.json();
       if (!res.ok) {
-        setAdviceError(body.error || 'Failed to get advice');
+        const body = (await res.json()) as { error?: string };
+        setAdviceError(body.error ?? 'Failed to get advice');
       } else {
-        setAdviceData(body);
+        setAdviceData((await res.json()) as BidAdviceResult);
       }
     } catch {
       setAdviceError('Failed to connect to server');

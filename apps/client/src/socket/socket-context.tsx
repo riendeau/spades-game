@@ -93,16 +93,14 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
     // path (socket.io reconnects on its own, unlike a manual .disconnect()).
     // Same pattern as __triggerEffect in App.tsx.
     if (import.meta.env.DEV) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (window as any).__blipSocket = () => {
+      window.__blipSocket = () => {
         newSocket.io.engine.close();
       };
     }
 
     return () => {
       if (import.meta.env.DEV) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        delete (window as any).__blipSocket;
+        delete window.__blipSocket;
       }
       newSocket.disconnect();
     };

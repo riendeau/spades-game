@@ -66,11 +66,11 @@ export default tseslint.config(
       '@typescript-eslint/prefer-nullish-coalescing': 'warn', // Downgrade to warning
       '@typescript-eslint/prefer-regexp-exec': 'warn', // Downgrade to warning
       '@typescript-eslint/no-floating-promises': 'error',
-      '@typescript-eslint/no-unsafe-assignment': 'warn', // Downgrade to warning
-      '@typescript-eslint/no-unsafe-argument': 'warn', // Downgrade to warning
-      '@typescript-eslint/no-unsafe-member-access': 'warn', // Downgrade to warning
-      '@typescript-eslint/no-unsafe-return': 'warn', // Downgrade to warning
-      '@typescript-eslint/no-unsafe-call': 'warn', // Downgrade to warning
+      '@typescript-eslint/no-unsafe-assignment': 'error',
+      '@typescript-eslint/no-unsafe-argument': 'error',
+      '@typescript-eslint/no-unsafe-member-access': 'error',
+      '@typescript-eslint/no-unsafe-return': 'error',
+      '@typescript-eslint/no-unsafe-call': 'error',
       '@typescript-eslint/no-empty-function': 'warn', // Downgrade to warning
     },
   },
