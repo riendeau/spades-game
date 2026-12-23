@@ -1,5 +1,4 @@
 import type { ScoreHistoryEntry } from '@spades/shared';
-import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ScoreChartModal } from '../ScoreChartModal';

@@ -1,5 +1,5 @@
 import type { ScoreHistoryEntry } from '@spades/shared';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { TEAM1_COLOR, TEAM2_COLOR } from '../../styles/colors';
 
 interface ScoreProgressionChartProps {

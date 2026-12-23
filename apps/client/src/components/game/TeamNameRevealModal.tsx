@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { TEAM1_COLOR, TEAM2_COLOR } from '../../styles/colors';
 import { Button } from '../ui/Button';
 

@@ -1,5 +1,4 @@
 import type { Card as CardType } from '@spades/shared';
-import React from 'react';
 import { Card, CardBack } from '../ui/Card';
 
 interface PlayerHandProps {

@@ -1,4 +1,3 @@
-import React from 'react';
 import { TEAM_COLORS } from '../../styles/colors';
 import type { DotState } from '../game/trick-tracker-logic';
 

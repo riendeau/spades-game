@@ -7,7 +7,6 @@ import type {
   CardPlayedContext,
   TrickCompleteContext,
   RoundEndContext,
-  GameConfig,
 } from '@spades/shared';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { HookExecutor } from '../hook-executor.js';

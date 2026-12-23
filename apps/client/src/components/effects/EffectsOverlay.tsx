@@ -1,5 +1,5 @@
 import type { RoundEffect, ClientGameState } from '@spades/shared';
-import React, { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { TEAM_COLORS } from '../../styles/colors';
 import { BowlingStrike } from './BowlingStrike';
 import { FakeVictory } from './FakeVictory';

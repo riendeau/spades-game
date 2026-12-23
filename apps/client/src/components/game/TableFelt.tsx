@@ -1,4 +1,3 @@
-import React from 'react';
 import { HOLIDAY_THEME } from '../../holiday';
 import { TABLE_BACKGROUND } from '../../styles/colors';
 import { SantaHat, SantaHatCutout } from '../holiday/SantaHat';

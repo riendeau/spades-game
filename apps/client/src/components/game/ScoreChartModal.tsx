@@ -1,5 +1,4 @@
 import type { ScoreHistoryEntry } from '@spades/shared';
-import React from 'react';
 import { Button } from '../ui/Button';
 import { ScoreProgressionChart } from './ScoreProgressionChart';
 

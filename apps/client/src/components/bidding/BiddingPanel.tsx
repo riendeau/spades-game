@@ -1,6 +1,6 @@
 import type { ClientGameState, Position } from '@spades/shared';
 import { getPartnerPosition } from '@spades/shared';
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useGameStore } from '../../store/game-store';
 import { Button } from '../ui/Button';
 import { BidAdviceModal } from './BidAdviceModal';
