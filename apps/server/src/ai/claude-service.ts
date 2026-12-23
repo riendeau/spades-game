@@ -3,7 +3,7 @@ import type { Card, Position } from '@spades/shared';
 import { isHolidaySeason } from '@spades/shared';
 
 const MODEL_HAIKU = 'claude-haiku-5-5';
-const MODEL_SONNET = 'claude-sonnet-5';
+const MODEL_SONNET = 'claude-sonnet-5-6';
 
 /**
  * Voices for the post-game writeup. One is chosen at random per game so the
@@ -346,16 +346,35 @@ export async function generateBidAdvice(data: {
   try {
     const response = await anthropic.messages.create({
       model: MODEL_SONNET,
-      // Sonnet 5 turns adaptive thinking ON when `thinking` is omitted (4.6 ran
-      // thinking-off by omission), and thinking tokens count against max_tokens.
-      // Left implicit, thinking could crowd out the forced tool_use block, which
-      // fails *silently*: the `toolUse` lookup below returns undefined and bid
-      // advice disappears with only a console.warn. Disabled here to preserve
-      // 4.6 latency and semantics exactly — see PR for the adaptive alternative.
-      thinking: { type: 'disabled' as const },
-      // 1024 -> 2048: Sonnet 5's tokenizer yields ~30% more tokens for the same
-      // text, so the old ceiling is effectively tighter than it was on 4.6.
-      max_tokens: 2048,
+      // Sonnet 5.6 always thinks: `thinking: disabled` is a 400. Low effort keeps
+      // the wait short for the player who clicked the button.
+      thinking: { type: 'adaptive' as const },
+      // Structured output rather than a forced tool call, which is also a 400.
+      output_config: {
+        effort: 'low' as const,
+        format: {
+          type: 'json_schema' as const,
+          schema: {
+            type: 'object',
+            properties: {
+              recommendedBid: {
+                type: 'integer',
+                description:
+                  'The recommended bid: 0 for nil, 1-13 for trick count',
+              },
+              analysis: {
+                type: 'string',
+                description:
+                  '1-2 short sentences (under 200 characters). Name only the key cards driving the bid — do not list every suit.',
+              },
+            },
+            required: ['recommendedBid', 'analysis'],
+            additionalProperties: false,
+          },
+        },
+      },
+      // Thinking counts against this cap; the answer itself is ~100 tokens.
+      max_tokens: 4096,
       system: `You are a Spades bidding advisor. You will be given a hand of exactly 13 cards. Your job is to recommend a bid and provide a brief explanation. Do not reference any card not in the hand you are given.
 
 ## Bidding Rules
@@ -400,30 +419,6 @@ Consider bidding nil (0) only if ALL of the following are true:
   - Multiple high cards in the same suit stack the danger — evaluate the suit as a whole, not card by card
 
 If the hand fails any of these checks, do not bid nil.`,
-      tools: [
-        {
-          name: 'recommend_bid',
-          description:
-            'Recommend a bid based on the hand analysis. Count tricks suit by suit using the bidding rules.',
-          input_schema: {
-            type: 'object' as const,
-            properties: {
-              recommendedBid: {
-                type: 'number' as const,
-                description:
-                  'The recommended bid: 0 for nil, 1-13 for trick count',
-              },
-              analysis: {
-                type: 'string' as const,
-                description:
-                  '1-2 short sentences (under 200 characters). Name only the key cards driving the bid — do not list every suit.',
-              },
-            },
-            required: ['recommendedBid', 'analysis'],
-          },
-        },
-      ],
-      tool_choice: { type: 'tool' as const, name: 'recommend_bid' },
       messages: [
         {
           role: 'user',
@@ -438,13 +433,15 @@ Bids placed: ${bidsPlaced}`,
       ],
     });
 
-    const toolUse = response.content.find((block) => block.type === 'tool_use');
-    if (toolUse?.type !== 'tool_use') {
-      console.warn('[ai] No tool use found in bid advice response');
+    // A refusal, a token-cap cutoff or a schema failure can leave partial JSON.
+    if (response.stop_reason !== 'end_turn') {
+      console.warn(
+        `[ai] Bid advice stopped early: stop_reason=${response.stop_reason}`
+      );
       return null;
     }
 
-    const parsed = toolUse.input as BidAdviceResult;
+    const parsed = JSON.parse(firstText(response)) as BidAdviceResult;
 
     if (
       typeof parsed.recommendedBid !== 'number' ||
