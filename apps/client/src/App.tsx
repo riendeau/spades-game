@@ -107,11 +107,9 @@ function AppInner() {
       useGameStore.getState().setRoundEffects([{ id: effectId, teamId }]);
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (window as any).__triggerEffect = trigger;
+    window.__triggerEffect = trigger;
     return () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      delete (window as any).__triggerEffect;
+      delete window.__triggerEffect;
     };
   }, []);
 

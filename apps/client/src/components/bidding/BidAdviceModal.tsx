@@ -1,10 +1,11 @@
+import type { BidAdviceResult } from '@spades/shared';
 import { createPortal } from 'react-dom';
 import { Button } from '../ui/Button';
 
 interface BidAdviceModalProps {
   loading: boolean;
   error: string | null;
-  data: { recommendedBid: number; analysis: string } | null;
+  data: BidAdviceResult | null;
   anchorY?: number;
   onClose: () => void;
   onUseBid: (bid: number) => void;

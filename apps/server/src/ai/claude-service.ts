@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import type { Card, Position } from '@spades/shared';
+import type { BidAdviceResult, Card, Position } from '@spades/shared';
 import { isHolidaySeason } from '@spades/shared';
 
 const MODEL_HAIKU = 'claude-haiku-5-5';
@@ -270,11 +270,6 @@ ${style.outro}`,
     console.warn('[ai] Failed to generate game summary:', err);
     return null;
   }
-}
-
-export interface BidAdviceResult {
-  recommendedBid: number; // 0 = nil, 1-13 = trick count
-  analysis: string; // 2-3 sentence explanation
 }
 
 export async function generateBidAdvice(data: {

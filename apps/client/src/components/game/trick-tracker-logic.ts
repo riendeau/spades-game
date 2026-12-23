@@ -50,7 +50,7 @@ export function extractTrickTrackerData(
 }
 
 export function computeDotZones(team1Bid: number, team2Bid: number): DotZone[] {
-  const zones: DotZone[] = new Array(13);
+  const zones = new Array<DotZone>(13);
   const total = team1Bid + team2Bid;
 
   if (total <= 13) {
@@ -73,7 +73,7 @@ export function computeDotZones(team1Bid: number, team2Bid: number): DotZone[] {
 }
 
 export function computeDotStates(data: TrickTrackerData): DotState[] {
-  const states: DotState[] = new Array(13);
+  const states = new Array<DotState>(13);
 
   for (let i = 0; i < 13; i++) {
     if (i < data.team1Won) {
