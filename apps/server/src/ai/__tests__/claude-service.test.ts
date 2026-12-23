@@ -235,6 +235,15 @@ describe('generateBidAdvice', () => {
     winningScore: 500,
   };
 
+  // Sonnet 5.6 always thinks, so a real response opens with a thinking block.
+  const adviceResponse = (advice: unknown, stopReason = 'end_turn') => ({
+    stop_reason: stopReason,
+    content: [
+      { type: 'thinking', thinking: '', signature: 'sig' },
+      { type: 'text', text: JSON.stringify(advice) },
+    ],
+  });
+
   it('returns null when no API key is set', async () => {
     delete process.env.ANTHROPIC_API_KEY;
     const result = await generateBidAdvice(sampleData);
@@ -242,22 +251,15 @@ describe('generateBidAdvice', () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
-  it('parses tool_use response correctly', async () => {
+  it('parses the JSON response after a thinking block', async () => {
     process.env.ANTHROPIC_API_KEY = 'test-key';
-    mockCreate.mockResolvedValueOnce({
-      content: [
-        {
-          type: 'tool_use',
-          id: 'toolu_123',
-          name: 'recommend_bid',
-          input: {
-            recommendedBid: 4,
-            analysis:
-              'A♠ and K♠ with cover give 2 spade tricks. A♥ is a sure trick. K♣ with two other clubs is worth half a trick.',
-          },
-        },
-      ],
-    });
+    mockCreate.mockResolvedValueOnce(
+      adviceResponse({
+        recommendedBid: 4,
+        analysis:
+          'A♠ and K♠ with cover give 2 spade tricks. A♥ is a sure trick. K♣ with two other clubs is worth half a trick.',
+      })
+    );
 
     const result = await generateBidAdvice(sampleData);
     expect(result).toEqual({
@@ -267,9 +269,10 @@ describe('generateBidAdvice', () => {
     });
   });
 
-  it('returns null when response has no tool_use block', async () => {
+  it('returns null when the response is not JSON', async () => {
     process.env.ANTHROPIC_API_KEY = 'test-key';
     mockCreate.mockResolvedValueOnce({
+      stop_reason: 'end_turn',
       content: [{ type: 'text', text: 'I cannot help with that.' }],
     });
 
@@ -277,18 +280,35 @@ describe('generateBidAdvice', () => {
     expect(result).toBeNull();
   });
 
+  it('returns null when the response stopped early', async () => {
+    process.env.ANTHROPIC_API_KEY = 'test-key';
+    mockCreate.mockResolvedValueOnce(
+      adviceResponse({ recommendedBid: 4, analysis: 'Fine.' }, 'max_tokens')
+    );
+
+    const result = await generateBidAdvice(sampleData);
+    expect(result).toBeNull();
+  });
+
+  it('sends only options Sonnet 5.6 accepts', async () => {
+    process.env.ANTHROPIC_API_KEY = 'test-key';
+    mockCreate.mockResolvedValueOnce(
+      adviceResponse({ recommendedBid: 4, analysis: 'Fine.' })
+    );
+
+    await generateBidAdvice(sampleData);
+    const request = mockCreate.mock.calls[0][0] as Record<string, unknown>;
+    expect(request.model).toBe('claude-sonnet-5-6');
+    // Disabled thinking and forced tool use are both 400s on this model.
+    expect(request.thinking).toEqual({ type: 'adaptive' });
+    expect(request).not.toHaveProperty('tool_choice');
+  });
+
   it('returns null on invalid recommendedBid', async () => {
     process.env.ANTHROPIC_API_KEY = 'test-key';
-    mockCreate.mockResolvedValueOnce({
-      content: [
-        {
-          type: 'tool_use',
-          id: 'toolu_123',
-          name: 'recommend_bid',
-          input: { recommendedBid: 15, analysis: 'Overbid.' },
-        },
-      ],
-    });
+    mockCreate.mockResolvedValueOnce(
+      adviceResponse({ recommendedBid: 15, analysis: 'Overbid.' })
+    );
 
     const result = await generateBidAdvice(sampleData);
     expect(result).toBeNull();
@@ -305,16 +325,9 @@ describe('generateBidAdvice', () => {
   it('truncates long analysis', async () => {
     process.env.ANTHROPIC_API_KEY = 'test-key';
     const longAnalysis = 'A'.repeat(600);
-    mockCreate.mockResolvedValueOnce({
-      content: [
-        {
-          type: 'tool_use',
-          id: 'toolu_123',
-          name: 'recommend_bid',
-          input: { recommendedBid: 3, analysis: longAnalysis },
-        },
-      ],
-    });
+    mockCreate.mockResolvedValueOnce(
+      adviceResponse({ recommendedBid: 3, analysis: longAnalysis })
+    );
 
     const result = await generateBidAdvice(sampleData);
     expect(result?.analysis.length).toBe(250);
@@ -322,16 +335,9 @@ describe('generateBidAdvice', () => {
 
   it('rounds fractional recommendedBid', async () => {
     process.env.ANTHROPIC_API_KEY = 'test-key';
-    mockCreate.mockResolvedValueOnce({
-      content: [
-        {
-          type: 'tool_use',
-          id: 'toolu_123',
-          name: 'recommend_bid',
-          input: { recommendedBid: 3.7, analysis: 'Close call.' },
-        },
-      ],
-    });
+    mockCreate.mockResolvedValueOnce(
+      adviceResponse({ recommendedBid: 3.7, analysis: 'Close call.' })
+    );
 
     const result = await generateBidAdvice(sampleData);
     expect(result?.recommendedBid).toBe(4);
