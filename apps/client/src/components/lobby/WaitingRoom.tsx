@@ -5,6 +5,7 @@ import { useRecentGames } from '../../hooks/use-stats';
 import { TEAM_COLORS } from '../../styles/colors';
 import { AdUnit } from '../ads/AdUnit';
 import { RecentGamesTable } from '../stats/RecentGamesTable';
+import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 
 interface WaitingRoomProps {
@@ -82,22 +83,11 @@ function PlayerSlot({
         justifyContent: player ? 'flex-start' : 'center',
       }}
     >
-      {player?.pictureUrl && (
-        <img
-          src={player.pictureUrl}
-          alt=""
-          referrerPolicy="no-referrer"
-          style={{
-            position: 'absolute',
-            top: '12px',
-            right: '12px',
-            width: '32px',
-            height: '32px',
-            borderRadius: '50%',
-            objectFit: 'cover',
-          }}
-        />
-      )}
+      <Avatar
+        url={player?.pictureUrl}
+        size={32}
+        style={{ position: 'absolute', top: '12px', right: '12px' }}
+      />
       <div
         title={player?.nickname}
         style={{

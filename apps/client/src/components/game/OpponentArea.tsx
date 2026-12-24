@@ -8,6 +8,7 @@ import {
   TEAM_RGB,
 } from '../../styles/colors';
 import { DealerHat } from '../holiday/SantaHat';
+import { Avatar } from '../ui/Avatar';
 
 const IDLE_TIMEOUT_S = 120; // must match server IDLE_TIMEOUT_MS / 1000
 
@@ -81,7 +82,8 @@ export function OpponentArea({
   const containerStyle: React.CSSProperties = {
     position: 'relative',
     display: 'flex',
-    flexDirection: relativePosition === 'top' ? 'column' : 'row',
+    // Phone side badges have no width to spare, so the picture goes on top
+    flexDirection: compact && isSideOpponent ? 'column' : 'row',
     alignItems: 'center',
     gap: compact ? (isSideOpponent ? '4px' : '6px') : '16px',
     padding: compact ? (isSideOpponent ? '4px 2px' : '6px') : '16px',
@@ -106,10 +108,11 @@ export function OpponentArea({
   };
 
   return (
-    <div style={containerStyle}>
+    <div data-testid={`player-badge-${player.position}`} style={containerStyle}>
       {HOLIDAY_THEME && gameState.dealerPosition === player.position && (
         <DealerHat compact={compact} />
       )}
+      <Avatar url={player.pictureUrl} size={compact ? 24 : 44} />
       <div
         style={{
           textAlign: 'center',

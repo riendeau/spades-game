@@ -18,6 +18,7 @@ import {
 import { AdUnit } from '../ads/AdUnit';
 import { BiddingPanel } from '../bidding/BiddingPanel';
 import { DealerHat } from '../holiday/SantaHat';
+import { Avatar } from '../ui/Avatar';
 import { AntiElevenIndicator } from './AntiElevenIndicator';
 import { OpponentArea } from './OpponentArea';
 import { PlayerHand } from './PlayerHand';
@@ -389,12 +390,12 @@ export function GameTable({
             }}
           >
             <div
+              data-testid={`player-badge-${myPosition}`}
               style={{
                 position: 'relative',
                 display: 'inline-flex',
-                flexDirection: 'column',
                 alignItems: 'center',
-                gap: '2px',
+                gap: isMobile ? '6px' : '16px',
                 padding: isMobile ? '6px' : '16px',
                 borderRadius: '10px',
                 backgroundColor: isMyTurn
@@ -413,49 +414,59 @@ export function GameTable({
               {HOLIDAY_THEME && gameState.dealerPosition === myPosition && (
                 <DealerHat compact={isMobile} />
               )}
-              <span
+              <Avatar url={myPlayer.pictureUrl} size={isMobile ? 24 : 44} />
+              <div
                 style={{
-                  fontWeight: 600,
-                  fontSize: isMobile ? '12px' : '18px',
-                  color: '#f9fafb',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '2px',
                 }}
               >
-                {myPlayer.nickname}
-              </span>
-              <span
-                style={{
-                  fontSize: isMobile ? '10px' : '14px',
-                  color: '#d1d5db',
-                }}
-              >
-                {(() => {
-                  const myBid = gameState.currentRound?.bids.find(
-                    (b) => b.playerId === myPlayerId
-                  );
-                  const bidLabel = myBid
-                    ? myBid.isBlindNil
-                      ? 'BNL'
-                      : myBid.isNil
-                        ? 'Nil'
-                        : myBid.bid
-                    : '—';
-                  const tricksWon =
-                    gameState.currentRound?.tricksWon[myPlayerId ?? ''] ?? 0;
-                  return `Bid: ${bidLabel} | Won: ${tricksWon}`;
-                })()}
-              </span>
-              {idleWarningSeconds !== null && (
                 <span
                   style={{
-                    fontSize: isMobile ? '10px' : '12px',
-                    color: idleWarningSeconds <= 10 ? '#ef4444' : '#f59e0b',
                     fontWeight: 600,
-                    marginTop: '2px',
+                    fontSize: isMobile ? '12px' : '18px',
+                    color: '#f9fafb',
                   }}
                 >
-                  Bootable in {idleWarningSeconds}s — make your move!
+                  {myPlayer.nickname}
                 </span>
-              )}
+                <span
+                  style={{
+                    fontSize: isMobile ? '10px' : '14px',
+                    color: '#d1d5db',
+                  }}
+                >
+                  {(() => {
+                    const myBid = gameState.currentRound?.bids.find(
+                      (b) => b.playerId === myPlayerId
+                    );
+                    const bidLabel = myBid
+                      ? myBid.isBlindNil
+                        ? 'BNL'
+                        : myBid.isNil
+                          ? 'Nil'
+                          : myBid.bid
+                      : '—';
+                    const tricksWon =
+                      gameState.currentRound?.tricksWon[myPlayerId ?? ''] ?? 0;
+                    return `Bid: ${bidLabel} | Won: ${tricksWon}`;
+                  })()}
+                </span>
+                {idleWarningSeconds !== null && (
+                  <span
+                    style={{
+                      fontSize: isMobile ? '10px' : '12px',
+                      color: idleWarningSeconds <= 10 ? '#ef4444' : '#f59e0b',
+                      fontWeight: 600,
+                      marginTop: '2px',
+                    }}
+                  >
+                    Bootable in {idleWarningSeconds}s — make your move!
+                  </span>
+                )}
+              </div>
             </div>
           </div>
         )}
