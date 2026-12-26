@@ -106,7 +106,7 @@ app.get(`${BASE_PATH}theme.js`, pageLimiter, (_req, res) => {
     res
       .type('text/javascript')
       .set('Cache-Control', 'no-store')
-      .send(`window.SPADES_HOLIDAY_THEME = ${on};`);
+      .send(`window.SPADES_HOLIDAY_THEME = ${on ? 'true' : 'false'};`);
   });
 });
 
