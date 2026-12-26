@@ -2,11 +2,14 @@ import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { pool } from '../db/client.js';
 
+type Role = 'player' | 'admin';
+
 interface User {
   id: string;
   email: string;
   displayName: string;
   pictureUrl: string | null;
+  role: Role;
 }
 
 // Augment Express.User so req.user is typed across the app.
@@ -20,6 +23,7 @@ declare global {
       email: string;
       displayName: string;
       pictureUrl: string | null;
+      role: Role;
     }
   }
 }
@@ -29,6 +33,7 @@ const DEV_USER: User = {
   email: 'dev@localhost',
   displayName: 'Dev User',
   pictureUrl: null,
+  role: 'admin',
 };
 
 export { DEV_USER };
@@ -68,7 +73,7 @@ export function configurePassport(): void {
              ON CONFLICT (google_id) DO UPDATE
                SET display_name = EXCLUDED.display_name,
                    picture_url  = EXCLUDED.picture_url
-             RETURNING id, email, display_name AS "displayName", picture_url AS "pictureUrl"`,
+             RETURNING id, email, display_name AS "displayName", picture_url AS "pictureUrl", role`,
             [profile.id, email, displayName, pictureUrl]
           );
 
@@ -88,7 +93,7 @@ export function configurePassport(): void {
   passport.deserializeUser((id: string, done) => {
     pool
       .query<User>(
-        `SELECT id, email, display_name AS "displayName", picture_url AS "pictureUrl"
+        `SELECT id, email, display_name AS "displayName", picture_url AS "pictureUrl", role
          FROM users WHERE id = $1`,
         [id]
       )

@@ -14,12 +14,14 @@ import rateLimit from 'express-rate-limit';
 import session from 'express-session';
 import passport from 'passport';
 import { Server } from 'socket.io';
+import { adminRouter } from './admin/admin-routes.js';
 import { generateBidAdvice } from './ai/claude-service.js';
 import { authRouter } from './auth/auth-routes.js';
 import { DEV_USER, configurePassport } from './auth/passport-config.js';
 import { pool } from './db/client.js';
 import { getBidStats, getNilStats, getPlayerStats } from './db/game-results.js';
 import { createTables } from './db/schema.js';
+import { getHolidayThemeOrOff } from './db/settings.js';
 import { hookExecutor } from './mods/hook-executor.js';
 import { loadBuiltInMods } from './mods/mod-loader.js';
 import { modRegistry } from './mods/mod-registry.js';
@@ -97,6 +99,17 @@ if (servingClient) {
   app.use(BASE_PATH, express.static(clientDistPath));
 }
 
+// Loaded by index.html ahead of the app, which picks its colors as it starts.
+// Public, because the sign-in screen loads it too.
+app.get(`${BASE_PATH}theme.js`, pageLimiter, (_req, res) => {
+  void getHolidayThemeOrOff().then((on) => {
+    res
+      .type('text/javascript')
+      .set('Cache-Control', 'no-store')
+      .send(`window.SPADES_HOLIDAY_THEME = ${on ? 'true' : 'false'};`);
+  });
+});
+
 // --- Session middleware (shared with Socket.io) ---
 // In dev without DATABASE_URL, use the default in-memory store so pnpm dev
 // works without a local PostgreSQL instance.
@@ -120,6 +133,9 @@ const sessionMiddleware = session({
   cookie: {
     secure: isProd,
     httpOnly: true,
+    // Keeps other sites from making changes with a player's login. 'strict'
+    // would also drop the cookie on the way back from Google sign-in.
+    sameSite: 'lax',
     maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days
   },
 });
@@ -153,9 +169,6 @@ if (!isProd) {
   });
 }
 
-// --- JSON body parser (for POST endpoints) ---
-app.use(express.json());
-
 // --- Auth routes (public) ---
 app.use('/auth', authRouter);
 
@@ -172,6 +185,12 @@ app.use('/api', (req, res, next) => {
   );
   res.status(401).json({ error: 'Unauthorized' });
 });
+
+app.use(`${BASE_PATH}api/admin`, adminRouter);
+
+// --- JSON body parser (for POST endpoints) ---
+// After the checks above, so a refused request is never parsed
+app.use(express.json());
 
 // Get available mods
 app.get(`${BASE_PATH}api/mods`, (_req, res) => {

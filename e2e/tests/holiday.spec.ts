@@ -1,8 +1,34 @@
 import { test, expect } from '../fixtures/game-fixtures';
 
-// `?holiday=` overrides the calendar, so these run the same all year. The
-// navigation reconnects to the game in progress.
+// `?holiday=` overrides the admin's setting for one tab. The navigation
+// reconnects to the game in progress.
 test.describe('Holiday theme', () => {
+  test('is switched on and off for everyone by an admin', async ({
+    createPlayerPage,
+  }) => {
+    const admin = await createPlayerPage();
+    const player = await createPlayerPage();
+    const setting = '/api/admin/holiday-theme';
+    // The server outlives a failed run, and a dev may have left it on
+    const before = (await (await admin.request.get(setting)).json()) as object;
+    try {
+      await admin.request.put(setting, { data: { on: false } });
+      await admin.goto('/admin');
+      const theme = admin.getByRole('switch', { name: 'Christmas theme' });
+      for (const on of [true, false]) {
+        await theme.click();
+        await expect(theme).toHaveAttribute('aria-checked', String(on));
+        await player.goto('/');
+        await expect(
+          player.getByPlaceholder('Enter your nickname')
+        ).toBeVisible();
+        await expect(player.getByTestId('snowfall')).toHaveCount(on ? 1 : 0);
+      }
+    } finally {
+      await admin.request.put(setting, { data: before });
+    }
+  });
+
   test('decorates the table, and can be switched off', async ({
     fourPlayerBidding,
   }) => {

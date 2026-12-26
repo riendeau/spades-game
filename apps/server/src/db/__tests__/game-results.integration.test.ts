@@ -26,7 +26,9 @@ import {
   getBidStats,
 } from '../game-results.js';
 import type { GameResultData } from '../game-results.js';
+import { isNaughty, listUsers, setNaughty } from '../naughty-list.js';
 import { createTables } from '../schema.js';
+import { getHolidayTheme, setHolidayTheme } from '../settings.js';
 
 const DATABASE_URL = process.env.DATABASE_URL;
 
@@ -81,6 +83,56 @@ describe.skipIf(!DATABASE_URL)('db integration (real Postgres)', () => {
 
   afterAll(async () => {
     await pool.end();
+  });
+
+  describe('naughty list', () => {
+    it('adds, repeats and removes without error', async () => {
+      expect(await isNaughty(bob)).toBe(false);
+      expect(await setNaughty(bob, true, alice)).toBe(true);
+      expect(await setNaughty(bob, true, alice)).toBe(true);
+      expect(await isNaughty(bob)).toBe(true);
+      expect(await isNaughty(alice)).toBe(false);
+      const naughty = (await listUsers()).filter((u) => u.naughty);
+      expect(naughty.map((u) => u.id)).toEqual([bob]);
+
+      expect(await setNaughty(bob, false, alice)).toBe(true);
+      expect(await isNaughty(bob)).toBe(false);
+    });
+
+    it('reports unknown and malformed user ids as not found', async () => {
+      const unknown = '00000000-0000-4000-8000-000000000000';
+      expect(await setNaughty(unknown, true, alice)).toBe(false);
+      expect(await setNaughty('nonsense', true, alice)).toBe(false);
+    });
+
+    it('works for the dev admin, whose id is not a UUID', async () => {
+      expect(await setNaughty(bob, true, 'dev-user')).toBe(true);
+      expect(await isNaughty(bob)).toBe(true);
+      expect(await isNaughty('dev-user')).toBe(false);
+    });
+
+    it('makes everyone a player by default and rejects unknown roles', async () => {
+      const roles = await pool.query<{ role: string }>(
+        'SELECT DISTINCT role FROM users'
+      );
+      expect(roles.rows).toEqual([{ role: 'player' }]);
+      await expect(
+        pool.query("UPDATE users SET role = 'king' WHERE id = $1", [alice])
+      ).rejects.toThrow();
+    });
+  });
+
+  describe('settings', () => {
+    it('keeps the Christmas theme off until switched, in one row', async () => {
+      await pool.query('TRUNCATE settings');
+      expect(await getHolidayTheme()).toBe(false);
+      for (const on of [true, true, false]) {
+        await setHolidayTheme(on);
+        expect(await getHolidayTheme()).toBe(on);
+      }
+      const rows = await pool.query('SELECT * FROM settings');
+      expect(rows.rows).toHaveLength(1);
+    });
   });
 
   describe('schema', () => {

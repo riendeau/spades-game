@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { BidAdviceResult, Card, Position } from '@spades/shared';
-import { isHolidaySeason } from '@spades/shared';
+import { getHolidayThemeOrOff } from '../db/settings.js';
 
 const MODEL_HAIKU = 'claude-haiku-5-5';
 const MODEL_SONNET = 'claude-sonnet-5-6';
@@ -79,8 +79,8 @@ const SUMMARY_STYLES: SummaryStyle[] = [
   },
 ];
 
-// Appended to the Haiku prompts from December 1 through January 1. They only
-// add flavor: format and length rules still come from the base prompts, so the
+// Appended to the Haiku prompts while the Christmas theme is on. They only add
+// flavor: format and length rules still come from the base prompts, so the
 // token budgets above hold.
 const HOLIDAY_TEAM_NAMES =
   '\n\nIt is the Christmas season! Give both team names and the button text a festive Christmas or winter twist (Santa, reindeer, sleigh, snow, eggnog, ugly sweaters...), while still playing on the nicknames.';
@@ -139,6 +139,7 @@ export async function generateTeamNames(players: {
 
   const team1Names = players.team1.map(sanitizeNickname).join(' and ');
   const team2Names = players.team2.map(sanitizeNickname).join(' and ');
+  const festive = await getHolidayThemeOrOff();
 
   try {
     const response = await anthropic.messages.create({
@@ -149,7 +150,7 @@ export async function generateTeamNames(players: {
       messages: [
         {
           role: 'user',
-          content: `You are naming teams for a Spades card game. Generate one creative, funny team name for each team based on the players' nicknames. Think competitive card table banter — clever wordplay and playful roasting. Keep it PG-13: witty over shocking.${isHolidaySeason() ? HOLIDAY_TEAM_NAMES : ''}
+          content: `You are naming teams for a Spades card game. Generate one creative, funny team name for each team based on the players' nicknames. Think competitive card table banter — clever wordplay and playful roasting. Keep it PG-13: witty over shocking.${festive ? HOLIDAY_TEAM_NAMES : ''}
 
 Team 1 players: ${team1Names}
 Team 2 players: ${team2Names}
@@ -238,6 +239,7 @@ export async function generateGameSummary(data: {
   const style =
     SUMMARY_STYLES[Math.floor(Math.random() * SUMMARY_STYLES.length)];
   console.log(`[ai] generating game summary in style: ${style.name}`);
+  const festive = await getHolidayThemeOrOff();
 
   try {
     const response = await anthropic.messages.create({
@@ -247,7 +249,7 @@ export async function generateGameSummary(data: {
       messages: [
         {
           role: 'user',
-          content: `${style.intro}${isHolidaySeason() ? HOLIDAY_SUMMARY : ''}
+          content: `${style.intro}${festive ? HOLIDAY_SUMMARY : ''}
 
 Winner: ${data.teamNames[data.winningTeam]}
 Final score: ${data.teamNames.team1} ${data.finalScores.team1.score} (${data.finalScores.team1.bags} bags) - ${data.teamNames.team2} ${data.finalScores.team2.score} (${data.finalScores.team2.bags} bags)

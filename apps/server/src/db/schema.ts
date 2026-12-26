@@ -11,6 +11,22 @@ export async function createTables(): Promise<void> {
       created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
 
+    -- Granted by hand in SQL. Nothing in the app can change a role.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'player'
+      CHECK (role IN ('player', 'admin'));
+
+    CREATE TABLE IF NOT EXISTS naughty_list (
+      user_id       UUID        PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      added_by      UUID        REFERENCES users(id) ON DELETE SET NULL,
+      added_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    -- App-wide settings. The key allows only one row.
+    CREATE TABLE IF NOT EXISTS settings (
+      id            BOOLEAN     PRIMARY KEY DEFAULT TRUE CHECK (id),
+      holiday_theme BOOLEAN     NOT NULL DEFAULT FALSE
+    );
+
     CREATE TABLE IF NOT EXISTS user_preferences (
       user_id       UUID        PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       theme         TEXT,
