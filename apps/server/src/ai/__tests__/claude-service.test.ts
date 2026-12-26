@@ -10,6 +10,12 @@ vi.mock('@anthropic-ai/sdk', () => {
   };
 });
 
+const mockHolidayTheme = vi.fn(() => Promise.resolve(false));
+
+vi.mock('../../db/settings.js', () => ({
+  getHolidayThemeOrOff: mockHolidayTheme,
+}));
+
 // Must import after mock is set up
 const { generateTeamNames, generateGameSummary, generateBidAdvice } =
   await import('../../ai/claude-service.js');
@@ -174,14 +180,11 @@ describe('generateTeamNames', () => {
 
 describe('holiday flavor', () => {
   afterEach(() => {
-    vi.useRealTimers();
+    mockHolidayTheme.mockResolvedValue(false);
   });
 
-  it.each([
-    ['2026-12-22T18:00:00Z', true],
-    ['2027-01-15T18:00:00Z', false],
-  ])('at %s: festive prompts = %s', async (now, festive) => {
-    vi.useFakeTimers({ now: new Date(now) });
+  it.each([true, false])('follows the theme setting: %s', async (festive) => {
+    mockHolidayTheme.mockResolvedValue(festive);
     process.env.ANTHROPIC_API_KEY = 'test-key';
     mockCreate.mockResolvedValue({ content: [{ type: 'text', text: '{}' }] });
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
+import { AdminPage } from './components/admin/AdminPage';
 import { LoginGate } from './components/auth/LoginGate';
 import { MobilePreview } from './components/dev/MobilePreview';
 import { StatsPage } from './components/stats/StatsPage';
@@ -15,6 +16,7 @@ const isMobilePreview = new URLSearchParams(window.location.search).has(
   'mobile'
 );
 const isStatsPage = /^\/stats\/?$/.test(window.location.pathname);
+const isAdminPage = /^\/admin\/?$/.test(window.location.pathname);
 
 // Global styles
 const style = document.createElement('style');
@@ -58,6 +60,10 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     ) : isStatsPage ? (
       <LoginGate>
         <StatsPage />
+      </LoginGate>
+    ) : isAdminPage ? (
+      <LoginGate>
+        <AdminPage />
       </LoginGate>
     ) : (
       <SocketProvider>

@@ -186,6 +186,7 @@ http://localhost:5173/room/ABC123?mobile   # Pre-fills room code
 - **Existing URL routes**:
   - `/room/:id` - Pre-fills room code on join screen (e.g., `/room/ABC123`). Parsed in `App.tsx`
   - `/stats` - Player stats page (win/loss record, partner history). Matched in `main.tsx`
+  - `/admin` - The naughty list and the Christmas theme switch, admins only. Matched in `main.tsx`
 - **To add a new route**: a standalone page is matched in `main.tsx`, like `/stats`; a URL that feeds the game UI is parsed in `App.tsx` and passed down as props
 
 ### Styling
@@ -221,11 +222,11 @@ Score-triggered celebrations declared in `packages/mods/src/rules/score-effects.
 
 ### Holiday Theme (`holiday.ts`, `components/holiday/`)
 
-A cosmetic Christmas look that turns itself on from December 1 through January 1 every year (`isHolidaySeason()` in `packages/shared/src/holiday.ts`). It doesn't use the mod system: the client never reads theme mods.
+A cosmetic Christmas look, off until an admin switches it on for everyone at `/admin` (`settings.holiday_theme`, `apps/server/src/db/settings.ts`). Nothing is tied to the calendar. It doesn't use the mod system: the client never reads theme mods.
 
-- **Client**: `HOLIDAY_THEME` is decided once per page load. `?holiday=on` / `?holiday=off` overrides the calendar and is remembered for that tab. Team colors and page/table backgrounds switch in `styles/colors.ts`, so use `PAGE_BACKGROUND` / `PAGE_COLOR` / `TABLE_BACKGROUND` rather than hard-coding the green.
-- **Server**: the team-name and game-summary prompts gain a festive line in season. The URL override doesn't affect them.
-- **The look of dev, E2E runs and screenshots depends on the date.** A test that asserts on colors or decorations must pin it with `?holiday=`.
+- **Client**: `HOLIDAY_THEME` is a module constant, fixed once per page load, so the setting has to arrive before any app code runs. `index.html` loads `/theme.js`, a one-line script the server generates, with `defer` ahead of the app bundle. If it fails, the theme is off. `?holiday=on` / `?holiday=off` overrides the setting and is remembered for that tab. Team colors and page/table backgrounds switch in `styles/colors.ts`, so use `PAGE_BACKGROUND` / `PAGE_COLOR` / `TABLE_BACKGROUND` rather than hard-coding the green.
+- **Server**: the team-name and game-summary prompts gain a festive line while the setting is on. The URL override doesn't affect them.
+- **Without a database the setting lives in server memory**, so it is off again after a dev server restart. A test that asserts on colors or decorations should still pin it with `?holiday=`.
 - **Keep animation off the game table.** Snow is limited to the lobby and stats pages (`SnowyPage`), and table decorations are static SVG background images, for the WebKit repaint reason above.
 - **Player badges are `position: relative`** (they anchor the dealer hat), so `GameTable`'s center panel needs its `zIndex: 1` to stay above the side badges it overlaps on phones. Without it a badge swallows clicks on the bidding buttons.
 
@@ -353,6 +354,8 @@ pnpm --filter @spades/e2e test filename.spec.ts   # Single file
 
 - **Protected (server-side):** `/api/*` routes, Socket.io connections (production only)
 - **Public:** `/health`, `/auth/*`, all static files (needed to load the React app before LoginGate renders)
+
+**Admin role:** `users.role` is `player` or `admin`. Nothing in the app can change it; an admin is made by hand in SQL. `requireAdmin` (`auth/require-admin.ts`) is applied to the whole `adminRouter`, so put new admin endpoints on that router. It answers 401 when signed out and 403 when signed in without the role. The `/admin` page's own "Page not found" is a courtesy, not a check. `DEV_USER` is an admin.
 
 ### Key Files
 
